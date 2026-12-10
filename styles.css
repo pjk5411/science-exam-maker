@@ -219,6 +219,8 @@ textarea{resize:vertical;line-height:1.55;font-size:13px;min-height:90px}
 
 /* ---------- 학교 .hwpx 양식 카드 ---------- */
 .tpl-card{margin-bottom:14px}
+.tpl-top{margin-bottom:16px}
+.tpl-top .tpl-card{margin:0}
 .tpl-actions{display:flex;gap:8px;flex-wrap:wrap}
 .tpl-status{margin-top:12px;padding:10px 13px;border-radius:11px;font-size:12.5px;line-height:1.6;background:#f4f6fb;color:var(--sub)}
 .tpl-status[hidden]{display:none}
