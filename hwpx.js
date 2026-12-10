@@ -723,8 +723,7 @@ ${paraProperties}
   }
 
   function sectionWrap(exam, blocks, images) {
-    const m = exam.meta || {};
-    return { xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${blocks.join('')}</hs:sec>`, images: images || [] };
+    return { xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart('')}${blocks.join('')}</hs:sec>`, images: images || [] };   // 쪽번호·저작권 꼬리말은 시험지에만
   }
 
   function buildDefaultDoc(kind, exam, opts = {}) {

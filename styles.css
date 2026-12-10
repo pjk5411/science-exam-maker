@@ -211,6 +211,9 @@ textarea{resize:vertical;line-height:1.55;font-size:13px;min-height:90px}
 .zoom{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
 .zoom span{min-width:44px;text-align:center}
 .preview-actions{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.hw-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.hw-buttons .btn{flex:1 1 150px}
+@media print{.hw-buttons{display:none!important}}
 .hw-status{margin:0 0 12px;padding:10px 13px;border-radius:11px;font-size:12.5px;background:#eef2ff;color:var(--brand-ink)}
 .hw-status.is-error{background:var(--bad-soft);color:#8c2a20}
 

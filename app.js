@@ -1752,10 +1752,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   }
 
   /* ---------------- HWPX ---------------- */
-  async function exportHwpx() {
+  async function exportHwpx(kind, btn) {
     if (!state.exam) { toast('먼저 시험지를 불러오세요'); return; }
-    const kind = state.doc;
-    const btn = $('#btnHwpx');
     const st = $('#hwStatus');
     const tpl = tplOf(kind);
     btn.disabled = true;
@@ -1779,15 +1777,6 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   }
 
   /* ================= 결재 4종 문서 미리보기 ================= */
-  function docFoot(pi, total) {
-    const m = state.exam ? state.exam.meta : state.bp.meta;
-    const foot = document.createElement('div');
-    foot.className = 'paper-foot';
-    foot.innerHTML = `<div class="foot-page">${esc(m.footerGrade || m.grade)}학년 ${esc(m.subject)} ${pi + 1}/${total}</div>
-      <p class="foot-copy">이 시험문제의 저작권은 부산시교육청(${esc(m.school)})에 있습니다.<br>저작권법에 의해 보호받는 저작물이므로 전재와 복제는 금지되며, 이를 어길 시 저작권법에 의거 처벌될 수 있습니다.</p>`;
-    return foot;
-  }
-
   function docPaperClass() {
     const tpl = state.doc === 'answer' ? (state.tplAnswer || null)
       : state.doc === 'rubric' ? (state.tplRubric || null)
@@ -1838,7 +1827,6 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       b.className = 'doc-body';
       els.forEach(el => b.appendChild(el));
       paper.appendChild(b);
-      paper.appendChild(docFoot(pi, pages.length));
       scaleWrap.appendChild(paper);
     });
     applyFit();
@@ -2035,7 +2023,6 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       b.className = 'doc-body';
       b.appendChild(asTable(rows));
       paper.appendChild(b);
-      paper.appendChild(docFoot(pi, pages.length));
       scaleWrap.appendChild(paper);
     });
     applyFit();
@@ -2152,8 +2139,6 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     const bm = $('#blankModeWrap'); if (bm) bm.hidden = state.doc !== 'exam';
     const x = $('#btnXlsx'); if (x) x.hidden = state.doc !== 'map';
     const cv = $('#btnCsv'); if (cv) cv.hidden = state.doc !== 'map';
-    const hb = $('#btnHwpx');
-    if (hb) hb.textContent = { exam: '.hwpx 다운로드', answer: '답안지 .hwpx', rubric: '채점기준표 .hwpx', map: '분류표 .hwpx' }[state.doc];
     applyTemplateCss();
     renderPreview();
   }
@@ -2759,7 +2744,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     $('#zoomOut').addEventListener('click', () => { state.fit = false; state.zoom = Math.max(0.3, (state._scale || 1) - 0.1); applyFit(); });
     $('#zoomFit').addEventListener('click', () => { state.fit = true; applyFit(); });
     $('#btnPrint').addEventListener('click', () => { if (state.exam) window.print(); else toast('먼저 시험지를 불러오세요'); });
-    $('#btnHwpx').addEventListener('click', exportHwpx);
+    $$('#hwButtons button').forEach(b => b.addEventListener('click', () => exportHwpx(b.dataset.kind, b)));
     $('#btnSaveJson').addEventListener('click', () => {
       if (!state.exam) { toast('먼저 시험지를 불러오세요'); return; }
       download(new Blob([JSON.stringify(state.exam, null, 2)], { type: 'application/json' }), fileName('json'));

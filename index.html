@@ -317,7 +317,7 @@
     <div class="panel-head">
       <div>
         <h1>시험지 · 결재 서류</h1>
-        <p>① 지필평가 시험지(원안지) ② 서답형 답안지 ③ 정답·채점기준표 ④ 이원목적분류표 — 학교 양식 그대로 미리 보고 한글(.hwpx)·엑셀(.xlsx)로 내려받으세요. 📦 버튼 한 번이면 4종을 한 파일로 묶어 줍니다.<br><b>② 서답형 답안지</b>는 A4 세로 3열 표(문항 | 답안 작성란 | 득점) 한 장으로, 문항이 많으면 최대 2쪽(양면 1장)까지 자동으로 맞춰 B4로 확대 인쇄해도 그대로 쓰입니다.</p>
+        <p>① 지필평가 시험지(원안지) ② 서답형 답안지 ③ 정답·채점기준표 ④ 이원목적분류표 — 학교 양식 그대로 미리 보고 한글(.hwpx)·엑셀(.xlsx)로 내려받으세요. 📦 버튼 한 번이면 4종을 한 파일로 묶어 줍니다.<br><b>② 서답형 답안지</b>는 A4 세로 3열 표(문항 | 답안 작성란 | 득점) 한 장으로, 2쪽(양면 1장)에 맞춰 보고, 소문항이 많으면 필기 줄을 지키기 위해 3쪽 이상이 될 수 있습니다.</p>
       </div>
     </div>
 
@@ -352,8 +352,14 @@
         <button class="btn btn-ghost btn-sm" id="btnXlsx" type="button" hidden>엑셀(.xlsx)</button>
         <button class="btn btn-ghost btn-sm" id="btnCsv" type="button" hidden>CSV</button>
         <button class="btn btn-soft btn-sm" id="btnZip" type="button">📦 결재 4종 세트 (.zip)</button>
-        <button class="btn btn-primary btn-sm" id="btnHwpx" type="button">.hwpx 다운로드</button>
       </div>
+    </div>
+    <div class="hw-buttons" id="hwButtons" role="group" aria-label="한글 파일 내려받기">
+      <span class="bm-label">한글(.hwpx) 받기</span>
+      <button class="btn btn-primary btn-sm" type="button" data-kind="exam">① 지필평가 시험지</button>
+      <button class="btn btn-primary btn-sm" type="button" data-kind="answer">② 서답형 답안지</button>
+      <button class="btn btn-primary btn-sm" type="button" data-kind="rubric">③ 정답·채점기준표</button>
+      <button class="btn btn-primary btn-sm" type="button" data-kind="map">④ 이원목적분류표</button>
     </div>
     <div class="hw-status" id="hwStatus" hidden></div>
 
