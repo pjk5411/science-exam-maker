@@ -242,8 +242,10 @@
           </div>
           <div class="field">
             <label for="apiModel">모델</label>
-            <input id="apiModel" type="text" list="modelList" autocomplete="off" spellcheck="false">
+            <input id="apiModel" type="text" list="modelList" autocomplete="off" spellcheck="false" placeholder="gemini-3.8-flash">
             <datalist id="modelList"></datalist>
+            <div class="preset-row model-row" id="modelPresets" role="group" aria-label="추천 모델"></div>
+            <p class="micro" id="modelHelp"></p>
           </div>
           <div class="field">
             <label for="apiKey">API 키</label>

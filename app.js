@@ -1416,10 +1416,40 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 
   /* ---------------- API ---------------- */
   const MODEL_LISTS = {
-    gemini: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'],
+    gemini: ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-pro'],
     openai: ['gpt-4.1', 'gpt-4.1-mini', 'gpt-4o', 'gpt-4o-mini'],
     claude: ['claude-sonnet-4-5-20250929', 'claude-opus-4-1-20250805', 'claude-haiku-4-5-20251001']
   };
+  // 모바일에서도 한 번에 고를 수 있게 — 입력칸은 그대로 두고 추천 모델을 칩으로 붙인다.
+  const MODEL_SHORT = {
+    gemini: m => m.replace(/^gemini-/, ''),
+    openai: m => m.replace(/^gpt-/, ''),
+    claude: m => m.replace(/^claude-/, '').replace(/-\d{8}$/, '')
+  };
+  const MODEL_HELP = {
+    gemini: 'gemini-2.0-flash는 제공이 종료되었습니다. 위 칩을 누르면 바로 바뀌고, 목록에 없으면 직접 입력하세요.',
+    openai: '위 칩을 누르면 바로 바뀝니다. 목록에 없으면 직접 입력하세요.',
+    claude: '위 칩을 누르면 바로 바뀝니다. 목록에 없으면 직접 입력하세요.'
+  };
+  function renderModelChips(p) {
+    const box = $('#modelPresets');
+    if (!box) return;
+    const short = MODEL_SHORT[p] || (m => m);
+    box.innerHTML = MODEL_LISTS[p].map((m, i) => {
+      const label = esc(short(m));
+      const full = esc(m);
+      return `<button type="button" class="chip-btn model-chip" data-model="${full}" title="${full}" aria-pressed="false" aria-label="모델 ${full}">${i === 0 ? '<span class="model-chip-flag">추천</span>' : ''}${label}</button>`;
+    }).join('');
+    syncModelChips();
+  }
+  function syncModelChips() {
+    const cur = ($('#apiModel').value || '').trim();
+    $$('#modelPresets .model-chip').forEach(b => {
+      const on = b.dataset.model === cur;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
   const KEY_HELP = {
     gemini: 'Google AI Studio(aistudio.google.com)에서 무료 티어 키를 발급받을 수 있습니다.',
     openai: 'platform.openai.com → API keys에서 발급합니다. (ChatGPT Plus 구독과 별개)',
@@ -1431,6 +1461,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     const dl = $('#modelList');
     dl.innerHTML = MODEL_LISTS[p].map(m => `<option value="${m}"></option>`).join('');
     $('#apiModel').value = MODEL_LISTS[p][0];
+    if ($('#modelHelp')) $('#modelHelp').textContent = MODEL_HELP[p] || '';
+    renderModelChips(p);
     $('#apiKey').value = state.keys[p] || '';
     $('#keyHelp').textContent = KEY_HELP[p];
   }
@@ -2617,6 +2649,14 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       $('#btnToggleKey').textContent = k.type === 'password' ? '보기' : '숨기기';
     });
     $('#apiKey').addEventListener('change', saveKey);
+    const modelBox = $('#modelPresets');
+    if (modelBox) modelBox.addEventListener('click', (e) => {
+      const b = e.target.closest('.model-chip');
+      if (!b) return;
+      $('#apiModel').value = b.dataset.model;
+      syncModelChips();
+    });
+    $('#apiModel').addEventListener('input', syncModelChips);
     $('#btnGenerate').addEventListener('click', generate);
     $('#btnTestApi').addEventListener('click', testConnection);
 

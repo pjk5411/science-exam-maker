@@ -99,6 +99,12 @@ textarea{resize:vertical;line-height:1.55;font-size:13px;min-height:90px}
 .preset-row{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
 .chip-btn{border:1px dashed #cfd5e4;background:#fbfbfd;color:var(--ink-2);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer}
 .chip-btn:hover{background:var(--brand-soft);border-color:#b9c8f5;color:var(--brand-ink)}
+/* 모델 빠른 선택 — 휴대폰에서 datalist 대신 한 번에 고른다 */
+.preset-row.model-row{margin:2px 0 0;gap:6px}
+.model-chip{border-style:solid;border-color:var(--line);background:#fff;display:inline-flex;align-items:center;gap:6px;min-height:34px}
+.model-chip .model-chip-flag{font-size:10px;font-weight:700;color:var(--brand-ink);background:var(--brand-soft);border-radius:999px;padding:2px 6px}
+.model-chip.is-on{background:var(--brand);border-color:var(--brand);color:#fff}
+.model-chip.is-on .model-chip-flag{background:rgba(255,255,255,.22);color:#fff}
 
 /* ---------- blocks editor ---------- */
 .blocks{display:flex;flex-direction:column;gap:8px}
