@@ -296,47 +296,6 @@
       </div>
     </div>
 
-    <section class="card tpl-card" id="tplCard">
-      <div class="card-head">
-        <h2>🏫 학교 .hwpx 양식</h2>
-        <span class="badge badge-ok" id="tplBadge" hidden>양식 적용 중</span>
-      </div>
-      <p class="card-desc">한컴 한글에서 <b>암호를 풀고 .hwpx로 저장한 학교 시험지 원본</b>을 올리면, 그 파일의 글꼴·글자 크기·줄간격·표 틀·머리말/꼬리말을 <b>한 글자도 바꾸지 않고</b> 새 문항만 갈아끼워 내려받습니다. 내년에 학교가 바뀌어도 새 .hwpx 하나만 올리면 됩니다.</p>
-      <div class="tpl-actions">
-        <label class="btn btn-primary file-btn" id="tplPick">🏫 학교 .hwpx 양식 올리기
-          <input type="file" id="tplFile" accept=".hwpx,application/hwp+zip" hidden></label>
-        <button class="btn btn-ghost" id="btnTplReset" type="button" hidden>기본 양식으로 초기화</button>
-      </div>
-      <div class="tpl-status is-off" id="tplStatus"></div>
-      <div class="tpl-info" id="tplInfo" hidden></div>
-    </section>
-
-    <section class="card tpl-card" id="tplDocCard">
-      <div class="card-head">
-        <h2>🧾 답안지 · 채점기준표 학교 양식</h2>
-        <span class="hint">선택 사항</span>
-      </div>
-      <p class="card-desc">학교에서 쓰는 <b>서답형 답안지</b>·<b>채점기준표</b> .hwpx가 있으면 올려 주세요. 그 양식의 구조·글꼴·표 틀은 그대로 두고 내용만 새 시험으로 채웁니다. 올리지 않으면 깔끔한 기본 양식으로 만듭니다.</p>
-      <div class="tpl-row">
-        <div class="tpl-row-head"><b>② 서답형 학생 답안지</b><span class="badge badge-ok" id="tplBadgeAns" hidden>적용 중</span></div>
-        <div class="tpl-actions">
-          <label class="btn btn-ghost file-btn">답안지 .hwpx 올리기<input type="file" id="tplFileAns" accept=".hwpx,application/hwp+zip" hidden></label>
-          <button class="btn btn-ghost btn-sm" id="btnTplAnsReset" type="button" hidden>기본 양식으로</button>
-        </div>
-        <div class="tpl-status" id="tplStatusAns"></div>
-        <div class="tpl-info" id="tplInfoAns" hidden></div>
-      </div>
-      <div class="tpl-row">
-        <div class="tpl-row-head"><b>③ 정답 및 채점기준표</b><span class="badge badge-ok" id="tplBadgeRub" hidden>적용 중</span></div>
-        <div class="tpl-actions">
-          <label class="btn btn-ghost file-btn">채점기준표 .hwpx 올리기<input type="file" id="tplFileRub" accept=".hwpx,application/hwp+zip" hidden></label>
-          <button class="btn btn-ghost btn-sm" id="btnTplRubReset" type="button" hidden>기본 양식으로</button>
-        </div>
-        <div class="tpl-status" id="tplStatusRub"></div>
-        <div class="tpl-info" id="tplInfoRub" hidden></div>
-      </div>
-    </section>
-
     <div class="doc-switch" id="docSwitch" role="group" aria-label="결재 서류">
       <button type="button" data-doc="exam" class="is-on"><span class="ds-no">①</span><span class="ds-txt">지필평가 시험지<small>원안지</small></span></button>
       <button type="button" data-doc="answer"><span class="ds-no">②</span><span class="ds-txt">서답형 답안지<small>학생용</small></span></button>
@@ -380,6 +339,48 @@
         <button class="btn btn-soft" id="btnSample3" type="button">샘플 불러오기</button>
       </div>
     </div>
+
+    <section class="card tpl-card" id="tplCard">
+      <div class="card-head">
+        <h2>🏫 학교 .hwpx 양식</h2>
+        <span class="badge badge-ok" id="tplBadge" hidden>양식 적용 중</span>
+      </div>
+      <p class="card-desc">한컴 한글에서 <b>암호를 풀고 .hwpx로 저장한 학교 시험지 원본</b>을 올리면, 그 파일의 글꼴·글자 크기·줄간격·표 틀·머리말/꼬리말을 <b>한 글자도 바꾸지 않고</b> 새 문항만 갈아끼워 내려받습니다. 내년에 학교가 바뀌어도 새 .hwpx 하나만 올리면 됩니다.</p>
+      <div class="tpl-actions">
+        <label class="btn btn-primary file-btn" id="tplPick">🏫 학교 .hwpx 양식 올리기
+          <input type="file" id="tplFile" accept=".hwpx,application/hwp+zip" hidden></label>
+        <button class="btn btn-ghost" id="btnTplReset" type="button" hidden>기본 양식으로 초기화</button>
+      </div>
+      <div class="tpl-status is-off" id="tplStatus"></div>
+      <div class="tpl-info" id="tplInfo" hidden></div>
+    </section>
+
+    <section class="card tpl-card" id="tplDocCard">
+      <div class="card-head">
+        <h2>🧾 답안지 · 채점기준표 학교 양식</h2>
+        <span class="hint">선택 사항</span>
+      </div>
+      <p class="card-desc">학교에서 쓰는 <b>서답형 답안지</b>·<b>채점기준표</b> .hwpx가 있으면 올려 주세요. 그 양식의 구조·글꼴·표 틀은 그대로 두고 내용만 새 시험으로 채웁니다. 올리지 않으면 깔끔한 기본 양식으로 만듭니다.</p>
+      <div class="tpl-row">
+        <div class="tpl-row-head"><b>② 서답형 학생 답안지</b><span class="badge badge-ok" id="tplBadgeAns" hidden>적용 중</span></div>
+        <div class="tpl-actions">
+          <label class="btn btn-ghost file-btn">답안지 .hwpx 올리기<input type="file" id="tplFileAns" accept=".hwpx,application/hwp+zip" hidden></label>
+          <button class="btn btn-ghost btn-sm" id="btnTplAnsReset" type="button" hidden>기본 양식으로</button>
+        </div>
+        <div class="tpl-status" id="tplStatusAns"></div>
+        <div class="tpl-info" id="tplInfoAns" hidden></div>
+      </div>
+      <div class="tpl-row">
+        <div class="tpl-row-head"><b>③ 정답 및 채점기준표</b><span class="badge badge-ok" id="tplBadgeRub" hidden>적용 중</span></div>
+        <div class="tpl-actions">
+          <label class="btn btn-ghost file-btn">채점기준표 .hwpx 올리기<input type="file" id="tplFileRub" accept=".hwpx,application/hwp+zip" hidden></label>
+          <button class="btn btn-ghost btn-sm" id="btnTplRubReset" type="button" hidden>기본 양식으로</button>
+        </div>
+        <div class="tpl-status" id="tplStatusRub"></div>
+        <div class="tpl-info" id="tplInfoRub" hidden></div>
+      </div>
+    </section>
+
   </section>
 </main>
 
