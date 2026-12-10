@@ -638,13 +638,11 @@ ${paraProperties}
   function mapRows(exam) {
     const items = exam.items || [];
     const rows = [[
-      '문항번호', '단원', '성취기준', '평가요소', '난이도', '문항유형', '배점', '정답'
+      '문항번호', '성취기준', '평가요소', '난이도', '문항유형', '배점', '정답'
     ]];
     items.forEach(it => {
-      const std = (window.SEM && SEM.stdOf) ? SEM.stdOf(it.standard) : null;
       rows.push([
         String(it.no),
-        std ? std.unit : '',
         it.standard || '',
         (window.SEM && SEM.evalElementOf) ? SEM.evalElementOf(it, (it.parts || [])[0]) : '지식·이해',
         it.difficulty || '중',
@@ -654,13 +652,13 @@ ${paraProperties}
       ]);
     });
     const total = items.reduce((s, it) => s + (Number(it.points) || 0), 0);
-    rows.push(['합계', '', '', '', '', '', total, '']);
+    rows.push(['합계', '', '', '', '', total, '']);
     return rows;
   }
 
   function mapParas(exam, ids, opts = {}) {
     const W = ids.contentW;
-    const widths = RATIO(W, [0.09, 0.15, 0.14, 0.10, 0.08, 0.09, 0.06, 0.29]);
+    const widths = RATIO(W, [0.11, 0.19, 0.15, 0.10, 0.13, 0.09, 0.23]);
     const data = mapRows(exam);
     const headRow = data[0].map(v => ({ text: String(v), charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill }));
     const bodyRows = data.slice(1, -1).map(r => r.map((v, ci) => ({
@@ -669,8 +667,8 @@ ${paraProperties}
       paraPr: ids.centerPara
     })));
     const totalCells = [
-      { text: '합계', charPr: ids.boldChar, paraPr: ids.centerPara, span: 6 },
-      { text: String(data[data.length - 1][6]), charPr: ids.boldChar, paraPr: ids.centerPara },
+      { text: '합계', charPr: ids.boldChar, paraPr: ids.centerPara, span: 5 },
+      { text: String(data[data.length - 1][5]), charPr: ids.boldChar, paraPr: ids.centerPara },
       { text: '', charPr: ids.smallChar, paraPr: ids.centerPara }
     ];
     // 한 표가 한 쪽을 넘지 않도록 행을 나눠 여러 표로 (머리행은 표마다 반복)

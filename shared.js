@@ -121,7 +121,7 @@
       const marks = ['①', '②', '③', '④', '⑤'];
       return marks[(Number(item.answer) || 1) - 1] || '';
     }
-    return (item.parts || []).map(p => `${p.label} ${String(p.answer || '').trim() || '—'}`).join(' / ');
+    return '별도파일 첨부'; // 서답형 정답은 정답·채점기준표 파일로 따로 제출
   };
 
   window.SEM = SEM;

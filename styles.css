@@ -418,7 +418,6 @@ dialog.help li{margin-bottom:8px}
 .map-doc-table{width:100%;border-collapse:collapse;font-family:var(--paper-font);font-size:8.2pt;table-layout:fixed}
 .map-doc-table th,.map-doc-table td{border:.35mm solid #000;padding:1.2mm 1mm;text-align:center;vertical-align:middle;word-break:break-word}
 .map-doc-table th{background:#f3f4f7;font-weight:700}
-.map-doc-table td:nth-child(2),.map-doc-table td:nth-child(3),.map-doc-table td:nth-child(8){text-align:left}
 .map-doc-table tr.is-total td{font-weight:700;background:#fafbfe}
 
 /* 학교 답안지·채점기준표 양식 카드 */

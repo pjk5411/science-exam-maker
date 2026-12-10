@@ -2101,17 +2101,16 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   }
 
   function mapTableRows(exam) {
-    const rows = [['문항번호', '단원', '성취기준', '평가요소', '난이도', '문항유형', '배점', '정답']];
+    const rows = [['문항번호', '성취기준', '평가요소', '난이도', '문항유형', '배점', '정답']];
     (exam.items || []).forEach(it => {
-      const s = SEM.stdOf(it.standard);
       rows.push([
-        String(it.no), s ? s.unit : '', it.standard || '',
+        String(it.no), it.standard || '',
         SEM.evalElementOf(it, (it.parts || [])[0]), it.difficulty || '중',
         it.type === 'choice' ? '선택형' : '서답형', Number(it.points) || 0, SEM.answerTextOf(it)
       ]);
     });
     const total = (exam.items || []).reduce((s, it) => s + (Number(it.points) || 0), 0);
-    rows.push(['합계', '', '', '', '', '', total, '']);
+    rows.push(['합계', '', '', '', '', total, '']);
     return rows;
   }
 
@@ -2119,7 +2118,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     const rows = mapTableRows(state.exam);
     const t = document.createElement('table');
     t.className = 'map-doc-table';
-    let html = `<colgroup><col style="width:9%"><col style="width:15%"><col style="width:14%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:6%"><col style="width:29%"></colgroup><tr>`;
+    let html = `<colgroup><col style="width:11%"><col style="width:19%"><col style="width:15%"><col style="width:10%"><col style="width:13%"><col style="width:9%"><col style="width:23%"></colgroup><tr>`;
     rows[0].forEach(h => { html += `<th>${esc(h)}</th>`; });
     html += '</tr>';
     rows.slice(1).forEach((r, ri) => {
@@ -2199,8 +2198,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     try {
       const rows = mapTableRowsForXlsx(state.exam);
       const blob = await window.buildXlsxBlob([{
-        name: '이원목적분류표', rows, widths: [10, 22, 14, 12, 8, 10, 7, 46],
-        titleRows: 1, merges: ['A1:H1']
+        name: '이원목적분류표', rows, widths: [10, 16, 14, 8, 10, 7, 18],
+        titleRows: 1, merges: ['A1:G1']
       }]);
       download(blob, fileName('xlsx', 'map'));
       toast('이원목적분류표 엑셀(.xlsx) 내려받음');
@@ -2233,8 +2232,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       st.textContent = '이원목적분류표 엑셀을 만들고 있습니다…';
       const xrows = mapTableRowsForXlsx(state.exam);
       const xblob = await window.buildXlsxBlob([{
-        name: '이원목적분류표', rows: xrows, widths: [10, 22, 14, 12, 8, 10, 7, 46],
-        titleRows: 1, merges: ['A1:H1']
+        name: '이원목적분류표', rows: xrows, widths: [10, 16, 14, 8, 10, 7, 18],
+        titleRows: 1, merges: ['A1:G1']
       }]);
       zip.file(fileName('xlsx', 'map'), xblob);
       st.textContent = '압축 파일을 만들고 있습니다…';
