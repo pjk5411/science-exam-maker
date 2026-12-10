@@ -31,11 +31,18 @@
         <hh:leftBorder type="NONE" width="0.1 mm" color="#000000"/><hh:rightBorder type="NONE" width="0.1 mm" color="#000000"/>
         <hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="SOLID" width="0.12 mm" color="#333333"/>
       </hh:borderFill>`;
+    const bfSide = (id, s, fill) => `<hh:borderFill id="${id}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">
+      <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
+      <hh:leftBorder type="${s.l || 'NONE'}" width="0.12 mm" color="#000000"/><hh:rightBorder type="${s.r || 'NONE'}" width="0.12 mm" color="#000000"/>
+      <hh:topBorder type="${s.t || 'NONE'}" width="0.12 mm" color="#000000"/><hh:bottomBorder type="${s.b || 'NONE'}" width="0.12 mm" color="#000000"/>
+      ${fill ? `<hh:fillBrush><hc:winBrush faceColor="${fill}" hatchColor="#000000" alpha="0"/></hh:fillBrush>` : ''}
+    </hh:borderFill>`;
     const borderFills = `<hh:borderFill id="1" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">
         <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
         <hh:leftBorder type="NONE" width="0.1 mm" color="#000000"/><hh:rightBorder type="NONE" width="0.1 mm" color="#000000"/>
         <hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="NONE" width="0.1 mm" color="#000000"/>
-      </hh:borderFill>` + bf(2) + bf(3, '#FDF2C9') + bf(4, '#F2F4F8') + bf(5, '#FFFFFF') + bfLine;
+      </hh:borderFill>` + bf(2) + bf(3, '#FDF2C9') + bf(4, '#F2F4F8') + bf(5, '#FFFFFF') + bfLine
+      + bfSide(7, { b: 'SOLID' }) + bfSide(8, { l: 'SOLID', r: 'SOLID', b: 'SOLID' });   // 7: 답안지 필기줄(아래선만) · 8: 문항·득점 칸(좌·우·아래)
 
     // charPr: 0 본문10 / 1 본문10볼드 / 2 제목16볼드 / 3 8pt / 4 8pt볼드 / 5 9.5pt / 6 13pt볼드 / 7 7pt
     const cp = (id, height, opts = {}) => `<hh:charPr id="${id}" height="${height}" textColor="${opts.color || '#000000'}" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="1">
@@ -60,7 +67,7 @@
       <hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar"><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:case>
       <hp:default><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:default></hp:switch>
       <hh:border borderFillIDRef="${border}" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>`;
-    const paraProperties = `<hh:paraProperties itemCnt="19">` +
+    const paraProperties = `<hh:paraProperties itemCnt="21">` +
       pp(0, 'JUSTIFY', 150, 0, 0, 0) +   // 본문
       pp(1, 'CENTER', 150, 0, 0, 0) +    // 가운데
       pp(2, 'LEFT', 150, 0, 0, 0) +      // 왼쪽
@@ -79,14 +86,16 @@
       pp(15, 'CENTER', 150, 0, 0, 0, 1) +    // 도식(붙임)
       pp(16, 'LEFT', 180, 30, 0, 900, 0, 6) +   // 답안 필기 줄(밑줄)
       pp(17, 'CENTER', 150, 200, 200, 0, 1) +   // 문서 제목(답안지·채점기준표)
-      pp(18, 'LEFT', 180, 30, 0, 900, 1, 6) +   // 답안 필기 줄(다음 문단과 붙입)
+      pp(18, 'LEFT', 180, 30, 0, 900, 1, 6) +   // 답안 필기 줄(다음 문단과 붙임)
+      pp(19, 'LEFT', 180, 30, 0, 0, 0, 6) +     // 답안지 표 안 필기 줄(칸 너비 전체)
+      pp(20, 'LEFT', 60, 0, 0, 0, 0, 1) +       // 답안지 표 칸 문단(줄 간격 좁게 — 칸 높이는 표가 정한다)
       `</hh:paraProperties>`;
 
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
 <hh:head ${NS} version="1.2" secCnt="1"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>
 <hh:refList>
 <hh:fontfaces itemCnt="7">${fontfaces}</hh:fontfaces>
-<hh:borderFills itemCnt="6">${borderFills}</hh:borderFills>
+<hh:borderFills itemCnt="8">${borderFills}</hh:borderFills>
 ${charProperties}
 <hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/></hh:tabProperties>
 ${paraProperties}
@@ -142,10 +151,12 @@ ${paraProperties}
 
   const colCtrl = (count) => `<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="${count}" sameSz="1" sameGap="${GAP}"/></hp:ctrl>`;
 
-  /* 표: rows = [[{text, span, charPr, paraPr, fill}|null, ...], ...] */
+  /* 표: rows = [[{text, span, rowSpan, charPr, paraPr, fill}|null, ...], ...]
+     null = 바로 위 칸(rowSpan)이 덮은 자리 → 칸 없이 열만 넘긴다 */
   function table(rows, opts = {}) {
     const widths = opts.widths;
     const rowH = opts.rowH || rows.map(() => 2200);
+    const cp = opts.cellPad || { l: 283, r: 283, t: 120, b: 120 };
     const totalW = widths.reduce((a, b) => a + b, 0);
     const totalH = rowH.reduce((a, b) => a + b, 0);
     let trs = '';
@@ -154,15 +165,17 @@ ${paraProperties}
       let colAddr = 0;
       let tcs = '';
       cells.forEach((cell) => {
-        if (!cell) return; // 병합으로 가려진 칸
+        if (!cell) { colAddr += 1; return; } // 병합으로 가려진 칸
         const span = cell.span || 1;
+        const rspan = cell.rowSpan || 1;
         const w = widths.slice(colAddr, colAddr + span).reduce((a, b) => a + b, 0);
+        const h = rowH.slice(ri, ri + rspan).reduce((a, b) => a + b, 0);
         const subs = (cell.paras || [{ text: cell.text || '', charPr: cell.charPr ?? 0, paraPr: cell.paraPr ?? 1 }]) .map(sp =>
           `<hp:p id="${nextId()}" paraPrIDRef="${sp.paraPr ?? 1}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${sp.charPr ?? 0}">${sp.text ? `<hp:t>${esc(sp.text)}</hp:t>` : ''}</hp:run></hp:p>`).join('');
         tcs += `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${cell.fill || opts.cellBF || opts.borderFill || 2}">` +
           `<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${subs}</hp:subList>` +
-          `<hp:cellAddr colAddr="${colAddr}" rowAddr="${rowAddr}"/><hp:cellSpan colSpan="${span}" rowSpan="1"/>` +
-          `<hp:cellSz width="${w}" height="${rowH[ri]}"/><hp:cellMargin left="283" right="283" top="120" bottom="120"/></hp:tc>`;
+          `<hp:cellAddr colAddr="${colAddr}" rowAddr="${rowAddr}"/><hp:cellSpan colSpan="${span}" rowSpan="${rspan}"/>` +
+          `<hp:cellSz width="${w}" height="${h}"/><hp:cellMargin left="${cp.l}" right="${cp.r}" top="${cp.t}" bottom="${cp.b}"/></hp:tc>`;
         colAddr += span;
       });
       trs += `<hp:tr>${tcs}</hp:tr>`;
@@ -389,43 +402,155 @@ ${paraProperties}
   const defIds = () => ({
     bodyChar: '0', bodyPara: '0', smallChar: '3', boldChar: '1', titleChar: '8',
     partPara: '12', choicePara: '14', centerPara: '1', titlePara: '17', linePara: '16',
-    tableBF: '2', cellBF: '2', headerFill: '4', styleId: '0', contentW: CONTENT_W, colW: CONTENT_W
+    ansLinePara: '19', labelPara: '2', tightPara: '20', lineBF: '7', boxBF: '8',
+    tableBF: '2', cellBF: '2', headerFill: '4', styleId: '0', contentW: CONTENT_W, colW: CONTENT_W,
+    pageH: PAGE_H - MT - MB - 4000, page1H: PAGE_H - MT - MB - 4000 - 17000
   });
 
   const docTitlePara = (text, ids) => p([{ t: text, charPr: ids.titleChar || ids.boldChar }], ids.titlePara || ids.centerPara, { styleId: ids.styleId });
 
-  function answerIdTableXml(ids) {
+  function answerIdTableXml(exam, ids) {
     const W = ids.contentW;
-    const a = Math.round(W * 0.12), b = Math.round(W * 0.38), c = Math.round(W * 0.12);
-    const widths = [a, b, c, W - a - b - c];
+    const widths = RATIO(W, [0.11, 0.30, 0.11, 0.30, 0.08, 0.10]);
+    const total = (exam.items || []).filter(it => it.type === 'essay')
+      .reduce((s, it) => s + (Number(it.points) || 0), 0);
     return table([
       [{ text: '학번', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
         { text: '', charPr: ids.bodyChar, paraPr: ids.centerPara },
         { text: '이름', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
-        { text: '', charPr: ids.bodyChar, paraPr: ids.centerPara }]
+        { text: '', charPr: ids.bodyChar, paraPr: ids.centerPara },
+        { text: '총점', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
+        { text: `/ ${fmtPts(total)}점`, charPr: ids.smallChar, paraPr: ids.centerPara }]
     ], { widths, rowH: [2600], tableBF: ids.tableBF, cellBF: ids.cellBF });
   }
 
-  function answerBodyParas(exam, ids, opts = {}) {
-    const out = [];
+  /* =====================================================================
+     서답형 답안지 — 시안 C
+     3열 표(문항 | 답안 작성란 | 득점)만. 발문은 넣지 않는다.
+     필기 줄 높이를 줄여 A4 2쪽(양면 1장) 안에 들어가게 맞춘다.
+     ===================================================================== */
+  function answerSheetRows(exam) {
     const items = (exam.items || []).filter(it => it.type === 'essay');
-    if (!items.length) {
-      out.push(p([{ t: '서답형 문항이 없습니다. 설계에서 서답형 세트를 넣으면 이곳에 답안 칸이 만들어집니다.', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
-      return out;
-    }
+    const rows = [];
     items.forEach(it => {
-      out.push(p([{ t: `[서답형${it.no}] (${fmtPts(it.points)}점)`, charPr: ids.boldChar }], ids.bodyPara, { styleId: ids.styleId }));
-      (it.parts || []).forEach(part => {
-        const runs = [{ t: `${part.label}. ${keepUnit(part.question)}`, charPr: ids.bodyChar }];
-        if (part.points != null && part.points !== '') runs.push({ t: ` [${fmtPts(part.points)}점]`, charPr: ids.smallChar });
-        out.push(p(runs, ids.partPara, { styleId: ids.styleId }));
-        SEM.slotLines(part).forEach(slot => {
-          out.push(p([{ t: `• ${slot.label}:`, charPr: ids.bodyChar }], ids.partPara, { styleId: ids.styleId }));
-          const lp = ids.linePara || ids.partPara;
-          for (let k = 0; k < slot.lines; k++) out.push(p([{ t: ' ', charPr: ids.smallChar }], lp, { styleId: ids.styleId }));
-        });
+      rows.push({ set: `[서답형 ${it.no}] (${fmtPts(it.points)}점)` });
+      const parts = it.parts || [];
+      if (!parts.length) rows.push({ no: String(it.no), pts: it.points, slots: [{ label: '풀이과정', lines: 5 }] });
+      else parts.forEach((part, pi) => rows.push({
+        no: part.label || `${it.no}-${pi + 1}`, pts: part.points, slots: SEM.slotLines(part)
+      }));
+    });
+    return rows;
+  }
+
+  /* 표의 행 하나가 필기 줄 한 줄 — 칸 테두리로 줄을 그린다(한글·뷰어 모두 보이게)
+     한 표가 쪽을 넘지 않게 쪽마다 표를 따로 만들고, 사이에 쪽 나눔 문단을 넣는다. */
+  const ANS_LH = [1500, 1400, 1300, 1200, 1150, 1100, 1050];   // 필기 줄 높이 후보(HWPUNIT) ≈ 5.3~3.7 mm
+
+  /* 머리 부분(머리 표·제목·학번 표)이 차지하는 높이 어림 — 첫 쪽에 남는 자리를 잡는다 */
+  function estXmlHeight(xml) {
+    const src = String(xml || '');
+    let h = 0;
+    src.replace(/<hp:sz width="\d+" widthRelTo="ABSOLUTE" height="(\d+)"/g, (m, v) => { h += Number(v) + 300; return m; });
+    const rest = src.replace(/<hp:tbl[\s\S]*?<\/hp:tbl>/g, '');
+    const paras = (rest.match(/<hp:p\s/g) || []).length;
+    return h + paras * 1600;
+  }
+
+  function answerSheetBlocks(exam, ids, LH) {
+    const W = ids.contentW;
+    const noW = Math.round(W * 0.13);
+    const lineBF = ids.lineBF || '7';        // 아래선만
+    const boxBF = ids.boxBF || ids.cellBF;   // 좌·우·아래
+    const labelPara = ids.labelPara || ids.partPara || ids.centerPara;
+    const cellPara = ids.tightPara || labelPara;   // 칸 높이는 표(cellSz)가 정하고 글은 그 안에
+    const head = [
+      { text: '문항', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
+      { text: '답안 작성란', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
+      { text: '득점', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill }
+    ];
+    const blockH = LH + 150;   // 라벨이 붙은 첫 줄은 글자가 커서 조금 더 높인다
+    const blocks = [];         // 세트 하나 = 블록 하나(세트 머리행 + 소문항들)
+    let cur = null;
+    answerSheetRows(exam).forEach(r => {
+      if (r.set) {
+        cur = { rows: [[{ text: r.set, charPr: ids.boldChar, paraPr: labelPara, span: 3, fill: ids.headerFill }]], h: [1400], parts: [] };
+        blocks.push(cur);
+        return;
+      }
+      const slots = r.slots || [];
+      const hasPts = r.pts != null && r.pts !== '';
+      const lines = slots.reduce((s, sl) => s + Math.max(1, sl.lines), 0) || 1;
+      const rows = [], h = [];
+      let first = true;
+      slots.forEach(slot => {
+        const n = Math.max(1, slot.lines);
+        for (let i = 0; i < n; i++) {
+          rows.push([
+            first ? {
+              paras: [
+                { text: String(r.no), charPr: ids.boldChar, paraPr: ids.centerPara },
+                { text: hasPts ? `(${fmtPts(r.pts)}점)` : ' ', charPr: ids.smallChar, paraPr: ids.centerPara }
+              ], fill: boxBF, rowSpan: lines
+            } : null,
+            { text: i === 0 ? `• ${slot.label}:` : ' ', charPr: i === 0 ? ids.boldChar : ids.smallChar, paraPr: cellPara, fill: lineBF },
+            first ? { text: `/ ${hasPts ? fmtPts(r.pts) : ''}`, charPr: ids.bodyChar, paraPr: ids.centerPara, fill: boxBF, rowSpan: lines } : null
+          ]);
+          h.push(i === 0 ? blockH : LH);
+          first = false;
+        }
       });
-      out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
+      const part = { rows, h };
+      if (!cur) { cur = { rows: [], h: [], parts: [] }; blocks.push(cur); }
+      cur.parts.push(part);
+      part.rows.forEach(x => cur.rows.push(x));
+      part.h.forEach(x => cur.h.push(x));
+    });
+    return { head, blocks, widths: [noW, W - noW * 2, noW], headH: LH };
+  }
+
+  function answerSheetPlan(exam, ids, LH) {
+    const { head, blocks, widths, headH } = answerSheetBlocks(exam, ids, LH);
+    const cap1 = ids.page1H || 60000;
+    const capN = ids.pageH || 72000;
+    const chunks = [];
+    let cur = [], used = headH, cap = cap1;
+    const put = (b) => {
+      const bh = b.h.reduce((a, c) => a + c, 0);
+      if (cur.length && used + bh > cap) { chunks.push(cur); cur = []; used = headH; cap = capN; }
+      cur.push(b); used += bh;
+    };
+    blocks.forEach(b => {
+      const bh = b.h.reduce((a, c) => a + c, 0);
+      if (bh <= capN - headH) { put(b); return; }
+      /* 한 세트가 한 쪽보다 크면 세트 머리행과 소문항들을 따로 넣는다 */
+      put({ rows: [b.rows[0]], h: [b.h[0]] });
+      (b.parts || []).forEach(pt => put(pt));
+    });
+    if (cur.length) chunks.push(cur);
+    return { head, widths, headH, chunks, LH };
+  }
+
+  function answerSheetParas(exam, ids) {
+    if (!answerSheetRows(exam).length) {
+      return [p([{ t: '서답형 문항이 없습니다. 설계에서 서답형 세트를 넣으면 이곳에 답안 칸이 만들어집니다.', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId })];
+    }
+    let plan = null;
+    for (const lh of ANS_LH) {
+      plan = answerSheetPlan(exam, ids, lh);
+      if (plan.chunks.length <= 2) break;
+    }
+    const opts = {
+      tableBF: ids.tableBF, cellBF: ids.cellBF, pageBreak: 'TABLE',
+      cellPad: { l: 283, r: 283, t: 200, b: 110 }
+    };
+    const out = [];
+    plan.chunks.forEach((chunk, ci) => {
+      const rows = [plan.head.slice()];
+      const rowH = [plan.headH];
+      chunk.forEach(b => { b.rows.forEach(r => rows.push(r)); b.h.forEach(h => rowH.push(h)); });
+      out.push(p([{ tbl: table(rows, Object.assign({ widths: plan.widths, rowH }, opts)) }], ids.centerPara,
+        { styleId: ids.styleId, pageBreak: ci > 0 }));
     });
     return out;
   }
@@ -591,9 +716,8 @@ ${paraProperties}
     const blocks = [p([{ tbl: headTableXml(exam) }], 1)];
     if (kind === 'answer') {
       blocks.push(docTitlePara('서답형 답안지', ids));
-      blocks.push(p([{ tbl: answerIdTableXml(ids) }], 1));
-      if (exam.meta && exam.meta.notice) blocks.push(p([{ t: exam.meta.notice, charPr: ids.smallChar }], 2));
-      blocks.push(...answerBodyParas(exam, ids, opts));
+      blocks.push(p([{ tbl: answerIdTableXml(exam, ids) }], 1));
+      blocks.push(...answerSheetParas(exam, ids));
     } else if (kind === 'rubric') {
       blocks.push(docTitlePara('정답 및 채점기준표', ids));
       blocks.push(...rubricParas(exam, ids, opts));
@@ -1153,17 +1277,20 @@ ${paraProperties}
       return max;
     };
     const bfId = maxId(/<hh:borderFill id="(\d+)"/g) + 1;
+    const bfId2 = bfId + 1;
     const ppId = maxId(/<hh:paraPr id="(\d+)"/g) + 1;
     const bf = `<hh:borderFill id="${bfId}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/><hh:leftBorder type="NONE" width="0.1 mm" color="#000000"/><hh:rightBorder type="NONE" width="0.1 mm" color="#000000"/><hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="SOLID" width="0.12 mm" color="#333333"/></hh:borderFill>`;
+    const bfBox = `<hh:borderFill id="${bfId2}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/><hh:leftBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:rightBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="SOLID" width="0.12 mm" color="#333333"/></hh:borderFill>`;
     const margin = '<hh:margin><hc:intent value="0" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="0" unit="HWPUNIT"/><hc:next value="0" unit="HWPUNIT"/></hh:margin>';
     const ls = '<hh:lineSpacing type="PERCENT" value="170" unit="HWPUNIT"/>';
     const pp = `<hh:paraPr id="${ppId}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0"><hh:align horizontal="LEFT" vertical="BASELINE"/><hh:heading type="NONE" idRef="0" level="0"/><hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="1" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/><hh:autoSpacing eAsianEng="0" eAsianNum="0"/><hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar">${margin}${ls}</hp:case><hp:default>${margin}${ls}</hp:default></hp:switch><hh:border borderFillIDRef="${bfId}" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>`;
     let h = src;
-    h = h.replace(/<\/hh:borderFills>/, bf + '</hh:borderFills>');
-    h = h.replace(/<hh:borderFills itemCnt="\d+">/, `<hh:borderFills itemCnt="${Number(bfTag[1]) + 1}">`);
-    h = h.replace(/<\/hh:paraProperties>/, pp + '</hh:paraProperties>');
-    h = h.replace(/<hh:paraProperties itemCnt="\d+">/, `<hh:paraProperties itemCnt="${Number(ppTag[1]) + 1}">`);
-    return { ok: true, header: h, linePara: String(ppId) };
+    h = h.replace(/<\/hh:borderFills>/, bf + bfBox + '</hh:borderFills>');
+    h = h.replace(/<hh:borderFills itemCnt="\d+">/, `<hh:borderFills itemCnt="${Number(bfTag[1]) + 2}">`);
+    const tight = `<hh:paraPr id="${ppId + 1}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0"><hh:align horizontal="LEFT" vertical="BASELINE"/><hh:heading type="NONE" idRef="0" level="0"/><hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/><hh:autoSpacing eAsianEng="0" eAsianNum="0"/><hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar">${margin}<hh:lineSpacing type="PERCENT" value="60" unit="HWPUNIT"/></hp:case><hp:default>${margin}<hh:lineSpacing type="PERCENT" value="60" unit="HWPUNIT"/></hp:default></hp:switch><hh:border borderFillIDRef="1" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>`;
+    h = h.replace(/<\/hh:paraProperties>/, pp + tight + '</hh:paraProperties>');
+    h = h.replace(/<hh:paraProperties itemCnt="\d+">/, `<hh:paraProperties itemCnt="${Number(ppTag[1]) + 2}">`);
+    return { ok: true, header: h, linePara: String(ppId), tightPara: String(ppId + 1), lineBF: String(bfId), boxBF: String(bfId2) };
   }
 
   async function buildFromTemplate(input, exam, opts = {}) {
@@ -1174,6 +1301,9 @@ ${paraProperties}
     const A = analyseTemplate(secText.replace(/^\uFEFF/, ''), headerText.replace(/^\uFEFF/, ''));
     if (!A) throw tplErr('damaged');
     const ids = pickIds(A);
+    const pageH = Math.round(A.page.h - A.margins.t - A.margins.b);
+    ids.pageH = pageH - 1200;
+    ids.page1H = ids.pageH - 20000;   // 학교 양식의 머리 표·학번 표·제목 자리
     ids.linePara = null;              // 학교 양식 header는 그대로 두고, 답안지일 때만 밑줄 서식을 덧붙인다
     pid = maxIdIn(A.S.inner) + 100;
     const doc = opts.doc || 'exam';
@@ -1181,7 +1311,7 @@ ${paraProperties}
     let headerOut = headerText;
     if (doc === 'answer') {
       const aug = addLineStyle(headerText);
-      if (aug.ok) { headerOut = aug.header; ids.linePara = aug.linePara; }
+      if (aug.ok) { headerOut = aug.header; ids.linePara = aug.linePara; ids.tightPara = aug.tightPara; ids.lineBF = aug.lineBF; ids.boxBF = aug.boxBF; }
     }
 
     const ctx = {
@@ -1251,8 +1381,10 @@ ${paraProperties}
     } else {
       if (!seenTitle) blocks.push(p([{ t: titles[doc] || '', charPr: ids.titleChar }], ids.titlePara || ids.centerPara, { styleId: ids.styleId }));
       if (doc === 'answer') {
-        if (!blocks.some(b => /학번|이름|성명/.test(fragText(b)))) blocks.push(p([{ tbl: answerIdTableXml(ids) }], 1));
-        blocks.push(...answerBodyParas(exam, ids, opts));
+        if (!blocks.some(b => /학번|이름|성명/.test(fragText(b)))) blocks.push(p([{ tbl: answerIdTableXml(exam, ids) }], 1));
+        const pre = blocks.reduce((sum, b) => sum + estXmlHeight(b), 0);
+        ids.page1H = Math.max(26000, ids.pageH - pre - 2500);
+        blocks.push(...answerSheetParas(exam, ids));
       } else if (doc === 'rubric') {
         blocks.push(...rubricParas(exam, ids, opts));
       } else if (doc === 'map') {

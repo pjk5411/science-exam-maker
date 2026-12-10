@@ -1706,80 +1706,196 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     return [buildExamHead(exam)];
   }
 
+  /* ================= 서답형 답안지 — 시안 C =================
+     A4 세로 · 3열 표(문항 | 답안 작성란 | 득점)만 · 발문 없음
+     줄 높이·여백·글자를 단계별로 조여 2쪽(양면 1장) 안에 넣는다. */
+  const AS_LEVELS = [
+    { line: '7.2mm', pad: '1.1mm 1.8mm', fs: '9.8pt', sub: '8.4pt', set: '10pt', head: '9.2pt', gap: '1.1mm' },
+    { line: '6.6mm', pad: '1.05mm 1.7mm', fs: '9.6pt', sub: '8.2pt', set: '9.8pt', head: '9pt', gap: '1mm' },
+    { line: '6mm', pad: '1mm 1.6mm', fs: '9.4pt', sub: '8pt', set: '9.6pt', head: '9pt', gap: '.9mm' },
+    { line: '5.5mm', pad: '.95mm 1.5mm', fs: '9.2pt', sub: '7.8pt', set: '9.4pt', head: '8.8pt', gap: '.8mm' },
+    { line: '5mm', pad: '.95mm 1.5mm', fs: '9pt', sub: '7.6pt', set: '9.2pt', head: '8.6pt', gap: '.7mm' },
+    { line: '4.6mm', pad: '.85mm 1.4mm', fs: '8.8pt', sub: '7.4pt', set: '9pt', head: '8.4pt', gap: '.6mm' },
+    { line: '4.2mm', pad: '.8mm 1.3mm', fs: '8.6pt', sub: '7.2pt', set: '8.8pt', head: '8.2pt', gap: '.5mm' },
+    { line: '3.9mm', pad: '.7mm 1.2mm', fs: '8.4pt', sub: '7pt', set: '8.6pt', head: '8pt', gap: '.4mm' }
+  ];
+
+  const MM = (v) => v * 96 / 25.4;   /* mm → px (미리보기 용지 좌표) */
+
+  function answerTotal(exam) {
+    return (exam.items || []).filter(it => it.type === 'essay')
+      .reduce((s, it) => s + (Number(it.points) || 0), 0);
+  }
+
+  function applyAsStyle(el, lv) {
+    el.style.setProperty('--as-line', lv.line);
+    el.style.setProperty('--as-pad', lv.pad);
+    el.style.setProperty('--as-fs', lv.fs);
+    el.style.setProperty('--as-sub', lv.sub);
+    el.style.setProperty('--as-set', lv.set);
+    el.style.setProperty('--as-head', lv.head);
+    el.style.setProperty('--as-gap', lv.gap);
+  }
+
   function buildAnswerTitle() {
     const el = document.createElement('div');
-    el.className = 'doc-title';
+    el.className = 'doc-title as-title';
     el.textContent = '서답형 답안지';
     return el;
   }
 
-  function buildIdTable() {
+  /* 학번 | (빈칸) | 이름 | (빈칸) | 총점 | / 서답형 만점 */
+  function buildIdTable(exam) {
     const t = document.createElement('table');
     t.className = 'as-id';
-    t.innerHTML = `<tr><th>학번</th><td></td><th>이름</th><td></td></tr>`;
+    const total = exam ? answerTotal(exam) : 0;
+    t.innerHTML = `<colgroup><col style="width:11%"><col style="width:30%"><col style="width:11%"><col style="width:30%"><col style="width:8%"><col style="width:10%"></colgroup>
+      <tr><th>학번</th><td></td><th>이름</th><td></td><th>총점</th><td class="as-total">/ ${esc(fmtPts(total))}점</td></tr>`;
     return t;
   }
 
-  function buildAnswerNotce(exam) {
-    if (!exam.meta || !exam.meta.notice) return null;
-    const p = document.createElement('p');
-    p.className = 'as-notice';
-    p.textContent = exam.meta.notice;
-    return p;
+  /* 세트 = [세트 머리행, 소문항 행...] — 쪽을 넘길 때 세트가 쪼개지지 않게 묶는다 */
+  function answerGroups(exam) {
+    const items = (exam.items || []).filter(it => it.type === 'essay');
+    return items.map(it => {
+      const rows = [{ kind: 'set', text: `[서답형 ${it.no}] (${fmtPts(it.points)}점)` }];
+      const parts = it.parts || [];
+      if (!parts.length) {
+        rows.push({ kind: 'part', no: String(it.no), pts: it.points, slots: [{ label: '풀이과정', lines: 5 }] });
+      } else {
+        parts.forEach((part, pi) => rows.push({
+          kind: 'part',
+          no: part.label || `${it.no}-${pi + 1}`,
+          pts: part.points,
+          slots: SEM.slotLines(part)
+        }));
+      }
+      return rows;
+    });
   }
 
-  function answerBlocks(exam) {
-    const blocks = [];
-    const items = (exam.items || []).filter(it => it.type === 'essay');
-    if (!items.length) {
-      const d = document.createElement('div');
-      d.className = 'as-empty';
-      d.textContent = '서답형 문항이 없습니다. 설계에서 서답형 세트를 넣으면 이곳에 답안 칸이 만들어집니다.';
-      blocks.push({ el: d });
-      return blocks;
+  function asSlotsHtml(slots) {
+    return slots.map(s => {
+      const n = Math.max(1, s.lines);
+      let out = `<div class="as-line as-line-lbl"><span class="as-lbl">• ${esc(s.label)} :</span></div>`;
+      for (let i = 1; i < n; i++) out += '<div class="as-line"></div>';
+      return `<div class="as-slot">${out}</div>`;
+    }).join('');
+  }
+
+  function asRowsHtml(rows) {
+    return rows.map(r => (r.kind === 'set'
+      ? `<tr class="as-setrow"><td colspan="3">${esc(r.text)}</td></tr>`
+      : `<tr class="as-row"><td class="as-no">${esc(r.no)}${r.pts != null && r.pts !== '' ? `<span class="as-pt-sub">(${esc(fmtPts(r.pts))}점)</span>` : ''}</td><td class="as-ans">${asSlotsHtml(r.slots)}</td><td class="as-score">/ ${r.pts != null && r.pts !== '' ? esc(fmtPts(r.pts)) : ''}</td></tr>`
+    )).join('');
+  }
+
+  function asTable(rows) {
+    const t = document.createElement('table');
+    t.className = 'as-table';
+    t.innerHTML = `<colgroup><col class="as-c-no"><col class="as-c-ans"><col class="as-c-pt"></colgroup>
+      <thead><tr><th>문항</th><th>답안 작성란</th><th>득점</th></tr></thead>
+      <tbody>${asRowsHtml(rows)}</tbody>`;
+    return t;
+  }
+
+  function asHeadEls(exam) {
+    return buildDocHead(exam).concat([buildAnswerTitle(), buildIdTable(exam)]);
+  }
+
+  /* 쪽 나누기 — 세트 단위로 넘기고, 한 세트가 한 쪽보다 크면 행 단위로 자른다 */
+  function layoutAnswer(exam, groups, lv) {
+    const rows = [].concat(...groups);
+    const groupOf = [];
+    groups.forEach((g, gi) => g.forEach(() => groupOf.push(gi)));
+
+    const meas = document.createElement('div');
+    meas.className = docPaperClass();
+    Object.assign(meas.style, { position: 'fixed', left: '-30000px', top: '0', visibility: 'hidden', margin: '0' });
+    applyAsStyle(meas, lv);
+    document.body.appendChild(meas);
+
+    const headBox = document.createElement('div');
+    headBox.className = 'as-head';
+    asHeadEls(exam).forEach(el => headBox.appendChild(el));
+    meas.appendChild(headBox);
+    const body = document.createElement('div');
+    body.className = 'doc-body';
+    const table = asTable(rows);
+    body.appendChild(table);
+    meas.appendChild(body);
+
+    const box = meas.getBoundingClientRect();
+    const cs = getComputedStyle(meas);
+    const padT = parseFloat(cs.paddingTop), padB = parseFloat(cs.paddingBottom);
+    const headH = headBox.getBoundingClientRect().height;
+    const theadH = table.tHead ? table.tHead.getBoundingClientRect().height : 0;
+    const rowHs = Array.from(table.tBodies[0].rows).map(r => r.getBoundingClientRect().height);
+    meas.remove();
+
+    const contentH = box.height - padT - padB - MM(6);   /* 꼬리말 자리 */
+    const cap1 = contentH - headH - theadH - MM(1);
+    const capN = contentH - theadH - MM(1);
+
+    const pages = [];
+    let cur = [], used = 0, cap = cap1, i = 0;
+    while (i < rowHs.length) {
+      const g = groupOf[i];
+      let j = i, groupH = 0;
+      while (j < rowHs.length && groupOf[j] === g) { groupH += rowHs[j]; j++; }
+      if (used + groupH <= cap) {
+        for (let k = i; k < j; k++) cur.push(rows[k]);
+        used += groupH; i = j; continue;
+      }
+      if (!cur.length) {          /* 세트 하나가 한 쪽보다 큼 → 행 단위로 채운다 */
+        let k = i;
+        while (k < j && used + rowHs[k] <= cap) { cur.push(rows[k]); used += rowHs[k]; k++; }
+        if (k === i) { cur.push(rows[i]); used += rowHs[i]; k = i + 1; }
+        i = k;
+      }
+      pages.push(cur); cur = []; used = 0; cap = capN;
     }
-    items.forEach(it => {
-      const head = document.createElement('div');
-      head.className = 'as-item-head';
-      head.innerHTML = `[서답형${esc(it.no)}] <span class="as-pts">(${esc(fmtPts(it.points))}점)</span>`;
-      (it.parts || []).forEach((part, pi) => {
-        const box = document.createElement('div');
-        box.className = 'as-part';
-        const pp = part.points != null && part.points !== '' ? `<span class="q-pts">[${esc(fmtPts(part.points))}점]</span>` : '';
-        box.innerHTML = `<div class="as-q"><span class="plabel">${esc(part.label)}.</span> ${esc(keepUnit(part.question))} ${pp}</div>`;
-        SEM.slotLines(part).forEach(slot => {
-          const lab = document.createElement('div');
-          lab.className = 'as-blank-label';
-          lab.innerHTML = `• ${esc(slot.label)} :`;
-          box.appendChild(lab);
-          const lines = document.createElement('div');
-          lines.className = 'as-lines';
-          for (let i = 0; i < slot.lines; i++) {
-            const d = document.createElement('div');
-            d.className = 'as-line';
-            lines.appendChild(d);
-          }
-          box.appendChild(lines);
-        });
-        if (pi === 0) {
-          const w = document.createElement('div');
-          w.className = 'as-item';
-          w.appendChild(head);
-          w.appendChild(box);
-          blocks.push({ el: w });
-        } else {
-          blocks.push({ el: box });
-        }
-      });
-    });
-    return blocks;
+    if (cur.length) pages.push(cur);
+    return pages;
   }
 
   function renderAnswerPreview(area) {
-    const heads = buildDocHead(state.exam).concat([buildAnswerTitle(), buildIdTable()]);
-    const n = buildAnswerNotce(state.exam);
-    if (n) heads.push(n);
-    paginateSingle(area, heads, answerBlocks(state.exam));
+    const exam = state.exam;
+    const groups = answerGroups(exam);
+    if (!groups.length) {
+      const d = document.createElement('div');
+      d.className = 'empty empty-paper';
+      d.innerHTML = '<strong>서답형 문항이 없습니다</strong><p>설계에서 서답형 세트를 넣으면 이곳에 답안 칸이 만들어집니다.</p>';
+      area.appendChild(d);
+      return;
+    }
+    let pages = null, lv = AS_LEVELS[0];
+    AS_LEVELS.some(cand => {
+      pages = layoutAnswer(exam, groups, cand);
+      lv = cand;
+      return pages.length <= 2;
+    });
+    const scaleWrap = document.createElement('div');
+    scaleWrap.className = 'paper-scale';
+    area.appendChild(scaleWrap);
+    pages.forEach((rows, pi) => {
+      const paper = document.createElement('div');
+      paper.className = docPaperClass();
+      applyAsStyle(paper, lv);
+      if (pi === 0) {
+        const headBox = document.createElement('div');
+        headBox.className = 'as-head';
+        asHeadEls(exam).forEach(el => headBox.appendChild(el));
+        paper.appendChild(headBox);
+      }
+      const b = document.createElement('div');
+      b.className = 'doc-body';
+      b.appendChild(asTable(rows));
+      paper.appendChild(b);
+      paper.appendChild(docFoot(pi, pages.length));
+      scaleWrap.appendChild(paper);
+    });
+    applyFit();
   }
 
   const fmtCell = (v) => (String(v == null ? '' : v).trim() ? esc(v) : '<span class="cell-empty">—</span>');

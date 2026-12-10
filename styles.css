@@ -360,21 +360,28 @@ dialog.help li{margin-bottom:8px}
 .q-line{display:block;height:7.4mm;border-bottom:.32mm solid #3a3a3a}
 .q-lines .q-line:last-child{border-bottom-color:#3a3a3a}
 
-/* 서답형 답안지 */
-.as-id{width:100%;border-collapse:collapse;margin:0 0 3mm;font-family:var(--paper-font);font-size:9pt}
-.as-id th,.as-id td{border:.4mm solid #000;padding:2mm 1.6mm;text-align:center;height:9mm}
-.as-id th{background:#f3f4f7;font-weight:700;width:12%}
-.as-id td{width:38%}
-.as-notice{font-size:8.4pt;margin:0 0 3mm;color:#222}
-.as-item{margin:0 0 4mm;break-inside:avoid}
-.as-item-head{font-weight:700;font-size:10.2pt;margin:0 0 1.6mm;letter-spacing:-.01em}
-.as-item-head .as-pts{font-weight:600;font-size:8.8pt}
-.as-part{margin:0 0 2.6mm;break-inside:avoid}
-.as-q{font-size:9.6pt;margin:0 0 1mm;padding-left:4.6mm;text-indent:-4.6mm}
-.as-q .plabel{font-weight:700}
-.as-blank-label{font-size:9.4pt;padding-left:4.6mm;margin:1.2mm 0 .6mm}
-.as-lines{margin:0 0 1mm;padding-left:4.6mm}
-.as-line{height:7.4mm;border-bottom:.32mm solid #3a3a3a}
+/* 서답형 답안지 — 시안 C (3열 표: 문항 | 답안 작성란 | 득점) */
+.as-title{letter-spacing:.14em;padding-left:.14em;margin:1mm 0 2.2mm}
+.as-head{margin:0}
+.as-id{width:100%;border-collapse:collapse;margin:0 0 2.4mm;font-family:var(--paper-font);font-size:9pt;table-layout:fixed}
+.as-id th,.as-id td{border:.4mm solid #000;padding:1.5mm 1.6mm;text-align:center;height:8.4mm}
+.as-id th{background:#f3f4f7;font-weight:700}
+.as-id td.as-total{text-align:right;padding-right:2.2mm;color:#111;font-weight:600}
+.as-table{width:100%;border-collapse:collapse;table-layout:fixed;font-family:var(--paper-font);color:#000}
+.as-table col.as-c-no{width:24mm}
+.as-table col.as-c-pt{width:20mm}
+.as-table th,.as-table td{border:.35mm solid #222;padding:var(--as-pad,1.7mm 2mm);vertical-align:top}
+.as-table thead th{background:#eef0f5;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:var(--as-head,9.2pt);font-weight:700;text-align:center;vertical-align:middle;padding:1.1mm 1mm}
+.as-setrow td{background:#eceef4;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-weight:800;font-size:var(--as-set,10pt);padding:1.2mm 2mm;letter-spacing:-.01em}
+.as-row .as-no{text-align:center;vertical-align:middle;font-weight:700;font-size:var(--as-fs,9.8pt);background:#fdfdfe}
+.as-no .as-pt-sub{display:block;font-size:var(--as-sub,8.4pt);font-weight:600;margin-top:.7mm;color:#222}
+.as-row .as-score{text-align:center;vertical-align:middle;font-size:var(--as-fs,9.8pt);background:#fdfdfe}
+.as-ans{font-size:var(--as-fs,9.8pt);line-height:1.3}
+.as-slot{margin:0}
+.as-lbl{font-weight:700;font-size:var(--as-fs,9.8pt);margin:0 0 .4mm}
+.as-line{height:var(--as-line,7.4mm);border-bottom:.3mm solid #555;display:flex;align-items:flex-end}
+.as-line .as-lbl{margin:0 0 .5mm;white-space:nowrap;overflow:hidden}
+.as-line:first-child{border-top:0}
 .as-empty{font-size:9pt;color:#666;padding:4mm 0}
 
 /* 정답·채점기준표 · 이원목적분류표 */
@@ -460,7 +467,7 @@ dialog.refine-dialog #refinePasteWrap[hidden]{display:none}
 @media print{
   .doc-switch,.blank-mode-wrap,.tpl-card,#tplDocCard,.check-action,.editor-card,.cta-row{display:none!important}
   .q-figure-error{display:none!important}
-  .as-item,.as-part,.rub-table,.map-doc-table{break-inside:avoid}
+  .as-table,.rub-table,.map-doc-table{break-inside:avoid}
   .doc-body{font-size:9.6pt}
 }
 
