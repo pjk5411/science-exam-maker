@@ -65,6 +65,7 @@ tests/school-template.hwpx / school-template-min.hwpx / answer-template.hwpx / r
 ```
 
 ## 검증 (2026-12-10)
+- **한 번에 검증**: `python3 tests/e2e.py` → 기본 흐름 + 학교 양식(`e2e_template.py`) + v2(`e2e_v2.py`)를 차례로 실행
 - **Playwright E2E** `tests/e2e.py`: 데스크톱 1280×800 / 모바일 390×844 — 콘솔·페이지 오류 0, 가로 넘침 0, 샘플 검수 통과, 미리보기·교사용·`.hwpx` 다운로드 확인
 - **학교 양식** `tests/e2e_template.py`: `header.xml` 바이트 동일, `secPr`·꼬리말 서식 유지, 머리 표/문항배점만 교체, `rhwp info`/`export-text`/`export-pdf` 통과
 - **v2** `tests/e2e_v2.py`:
