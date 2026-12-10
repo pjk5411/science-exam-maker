@@ -1,0 +1,6 @@
+# 개발용 테스트 스크립트와 픽스처 — 배포 사이트에는 포함하지 않음
+tests/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store

@@ -1,0 +1,990 @@
+/* HWPX 생성기 — 브라우저에서 바로 한글(.hwpx) 파일을 만든다.
+   패키지: mimetype(STORE) / version.xml / settings.xml / META-INF / Contents / BinData */
+(function () {
+  const NS = 'xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf" xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" xmlns:epub="http://www.idpf.org/2007/ops" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"';
+
+  const PAGE_W = 59528, PAGE_H = 84188;
+  const ML = 4535, MR = 4535, MT = 4535, MB = 4252;
+  const CONTENT_W = PAGE_W - ML - MR;
+  const GAP = 1134;
+  const COL_W = Math.floor((CONTENT_W - GAP) / 2);
+
+  const esc = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  let pid = 0;
+  const nextId = () => ++pid;
+
+  /* ---------- header.xml ---------- */
+  function headerXml() {
+    const fontfaces = ['HANGUL', 'LATIN', 'HANJA', 'JAPANESE', 'OTHER', 'SYMBOL', 'USER'].map(lang =>
+      `<hh:fontface lang="${lang}" fontCnt="1"><hh:font id="0" face="함초롬바탕" type="TTF" isEmbedded="0"/></hh:fontface>`).join('');
+
+    const bf = (id, fill) => `<hh:borderFill id="${id}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">
+      <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
+      <hh:leftBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:rightBorder type="SOLID" width="0.12 mm" color="#000000"/>
+      <hh:topBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:bottomBorder type="SOLID" width="0.12 mm" color="#000000"/>
+      ${fill ? `<hh:fillBrush><hc:winBrush faceColor="${fill}" hatchColor="#000000" alpha="0"/></hh:fillBrush>` : ''}
+    </hh:borderFill>`;
+    const borderFills = `<hh:borderFill id="1" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">
+        <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
+        <hh:leftBorder type="NONE" width="0.1 mm" color="#000000"/><hh:rightBorder type="NONE" width="0.1 mm" color="#000000"/>
+        <hh:topBorder type="NONE" width="0.1 mm" color="#000000"/><hh:bottomBorder type="NONE" width="0.1 mm" color="#000000"/>
+      </hh:borderFill>` + bf(2) + bf(3, '#FDF2C9') + bf(4, '#F2F4F8') + bf(5, '#FFFFFF');
+
+    // charPr: 0 본문10 / 1 본문10볼드 / 2 제목16볼드 / 3 8pt / 4 8pt볼드 / 5 9.5pt / 6 13pt볼드 / 7 7pt
+    const cp = (id, height, opts = {}) => `<hh:charPr id="${id}" height="${height}" textColor="${opts.color || '#000000'}" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="1">
+      <hh:fontRef hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>
+      <hh:ratio hangul="100" latin="100" hanja="100" japanese="100" other="100" symbol="100" user="100"/>
+      <hh:spacing hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>
+      <hh:relSz hangul="100" latin="100" hanja="100" japanese="100" other="100" symbol="100" user="100"/>
+      <hh:offset hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>
+      ${opts.bold ? '<hh:bold/>' : ''}<hh:underline type="NONE" shape="SOLID" color="#000000"/><hh:strikeout shape="NONE" color="#000000"/>
+      <hh:outline type="NONE"/><hh:shadow type="NONE" color="#000000" offsetX="0" offsetY="0"/></hh:charPr>`;
+    const charProperties = `<hh:charProperties itemCnt="8">` +
+      cp(0, 1000) + cp(1, 1000, { bold: true }) + cp(2, 1600, { bold: true }) +
+      cp(3, 800) + cp(4, 800, { bold: true }) + cp(5, 950) + cp(6, 1300, { bold: true }) + cp(7, 700) +
+      `</hh:charProperties>`;
+
+    const pp = (id, align, ls, prev = 0, next = 0, indent = 0, keep = 0) => `<hh:paraPr id="${id}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">
+      <hh:align horizontal="${align}" vertical="BASELINE"/>
+      <hh:heading type="NONE" idRef="0" level="0"/>
+      <hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="${keep}" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>
+      <hh:autoSpacing eAsianEng="0" eAsianNum="0"/>
+      <hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar"><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:case>
+      <hp:default><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:default></hp:switch>
+      <hh:border borderFillIDRef="1" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>`;
+    const paraProperties = `<hh:paraProperties itemCnt="16">` +
+      pp(0, 'JUSTIFY', 150, 0, 0, 0) +   // 본문
+      pp(1, 'CENTER', 150, 0, 0, 0) +    // 가운데
+      pp(2, 'LEFT', 150, 0, 0, 0) +      // 왼쪽
+      pp(3, 'LEFT', 150, 60, 30, 600) +  // 소문항
+      pp(4, 'JUSTIFY', 140, 40, 40, 0) + // 선택지
+      pp(5, 'RIGHT', 140, 0, 0, 0) +
+      pp(6, 'CENTER', 150, 300, 200, 0) +// 제목
+      pp(7, 'LEFT', 150, 0, 0, 900) +    // 답안칸
+      pp(8, 'LEFT', 140, 40, 0, 0) +
+      pp(9, 'CENTER', 130, 0, 0, 0) +    // 꼬리말 쪽번호
+      pp(10, 'LEFT', 130, 0, 0, 0) +     // 꼬리말 저작권
+      pp(11, 'JUSTIFY', 150, 0, 0, 0, 1) +   // 문항 머리(다음 문단과 붙임)
+      pp(12, 'LEFT', 150, 60, 30, 600, 1) +  // 소문항(붙임)
+      pp(13, 'LEFT', 150, 0, 0, 900, 1) +    // 답안칸(붙임)
+      pp(14, 'JUSTIFY', 140, 40, 40, 0, 1) +  // 선택지(붙임)
+      pp(15, 'CENTER', 150, 0, 0, 0, 1) +    // 도식(붙임)
+      `</hh:paraProperties>`;
+
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<hh:head ${NS} version="1.2" secCnt="1"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>
+<hh:refList>
+<hh:fontfaces itemCnt="7">${fontfaces}</hh:fontfaces>
+<hh:borderFills itemCnt="5">${borderFills}</hh:borderFills>
+${charProperties}
+<hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/></hh:tabProperties>
+${paraProperties}
+<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>
+</hh:refList>
+<hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument>
+<hh:docOption><hh:linkinfo path="" pageInherit="0" footnoteInherit="0"/></hh:docOption>
+<hh:trackchageConfig flags="56"/></hh:head>`;
+  }
+
+  /* ---------- section 빌더 ---------- */
+  function p(runs, paraPr = 0, opts = {}) {
+    const list = Array.isArray(runs) ? runs : [{ t: runs }];
+    const body = list.map(r => {
+      if (r.pic) return `<hp:run charPrIDRef="${r.charPr ?? 0}">${r.pic}</hp:run>`;
+      if (r.tbl) return `<hp:run charPrIDRef="${r.charPr ?? 0}">${r.tbl}</hp:run>`;
+      if (r.ctrl) return `<hp:run charPrIDRef="${r.charPr ?? 0}">${r.ctrl}</hp:run>`;
+      if (r.empty) return `<hp:run charPrIDRef="${r.charPr ?? 0}"/>`;
+      return `<hp:run charPrIDRef="${r.charPr ?? 0}"><hp:t>${esc(r.t)}</hp:t></hp:run>`;
+    }).join('');
+    const sid = opts.styleId != null ? opts.styleId : '0';
+    return `<hp:p id="${nextId()}" paraPrIDRef="${paraPr}" styleIDRef="${sid}" pageBreak="${opts.pageBreak ? 1 : 0}" columnBreak="${opts.columnBreak ? 1 : 0}" merged="0">${body}</hp:p>`;
+  }
+
+  function secPrStart(footer) {
+    return `<hp:p id="${nextId()}" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0">` +
+      `<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="0" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0">` +
+      `<hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/>` +
+      `<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/>` +
+      `<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>` +
+      `<hp:pagePr landscape="WIDELY" width="${PAGE_W}" height="${PAGE_H}" gutterType="LEFT_ONLY"><hp:margin header="2834" footer="1701" gutter="0" left="${ML}" right="${MR}" top="${MT}" bottom="4535"/></hp:pagePr>` +
+      `<hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="0" type="NONE" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="0" aboveLine="0"/><hp:numbering type="CONTINUOUS" newNum="0"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>` +
+      `<hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="0" type="NONE" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="0" aboveLine="0"/><hp:numbering type="CONTINUOUS" newNum="0"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>` +
+      `<hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="CONTENT" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill></hp:secPr></hp:run>` +
+      (footer ? `<hp:run charPrIDRef="0"><hp:ctrl>${footer}</hp:ctrl></hp:run>` : '') +
+      `</hp:p>`;
+  }
+
+  /* 꼬리말: 쪽번호(현재/전체) + 저작권 2줄. 쪽번호는 한/글이 스스로 세는 hp:autoNum */
+  function footerBlock(grade, subject, school) {
+    const numFmt = '<hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar="" supscript="0"/>';
+    const autoNum = (kind) => `<hp:ctrl><hp:autoNum numType="${kind}" num="1" userChar="" prefixChar="" suffixChar="" supscript="0">${numFmt}</hp:autoNum></hp:ctrl>`;
+    const line = `<hp:p id="${nextId()}" paraPrIDRef="9" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="3">` +
+      `<hp:t>${esc(grade)}학년 ${esc(subject)} </hp:t>${autoNum('PAGE')}<hp:t>/</hp:t>${autoNum('TOTAL_PAGE')}</hp:run></hp:p>`;
+    const copy = (text) => `<hp:p id="${nextId()}" paraPrIDRef="10" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="7"><hp:t>${esc(text)}</hp:t></hp:run></hp:p>`;
+    return `<hp:footer id="0" applyPageType="BOTH"><hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">` +
+      line +
+      copy(`이 시험문제의 저작권은 부산시교육청(${school})에 있습니다.`) +
+      copy('저작권법에 의해 보호받는 저작물이므로 전재와 복제는 금지되며, 이를 어길 시 저작권법에 의거 처벌될 수 있습니다.') +
+      `</hp:subList></hp:footer>`;
+  }
+
+  const colCtrl = (count) => `<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="${count}" sameSz="1" sameGap="${GAP}"/></hp:ctrl>`;
+
+  /* 표: rows = [[{text, span, charPr, paraPr, fill}|null, ...], ...] */
+  function table(rows, opts = {}) {
+    const widths = opts.widths;
+    const rowH = opts.rowH || rows.map(() => 2200);
+    const totalW = widths.reduce((a, b) => a + b, 0);
+    const totalH = rowH.reduce((a, b) => a + b, 0);
+    let trs = '';
+    let rowAddr = 0;
+    rows.forEach((cells, ri) => {
+      let colAddr = 0;
+      let tcs = '';
+      cells.forEach((cell) => {
+        if (!cell) return; // 병합으로 가려진 칸
+        const span = cell.span || 1;
+        const w = widths.slice(colAddr, colAddr + span).reduce((a, b) => a + b, 0);
+        const subs = (cell.paras || [{ text: cell.text || '', charPr: cell.charPr ?? 0, paraPr: cell.paraPr ?? 1 }]) .map(sp =>
+          `<hp:p id="${nextId()}" paraPrIDRef="${sp.paraPr ?? 1}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="${sp.charPr ?? 0}">${sp.text ? `<hp:t>${esc(sp.text)}</hp:t>` : ''}</hp:run></hp:p>`).join('');
+        tcs += `<hp:tc name="" header="0" hasMargin="0" protect="0" editable="0" dirty="0" borderFillIDRef="${cell.fill || opts.cellBF || opts.borderFill || 2}">` +
+          `<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">${subs}</hp:subList>` +
+          `<hp:cellAddr colAddr="${colAddr}" rowAddr="${rowAddr}"/><hp:cellSpan colSpan="${span}" rowSpan="1"/>` +
+          `<hp:cellSz width="${w}" height="${rowH[ri]}"/><hp:cellMargin left="283" right="283" top="120" bottom="120"/></hp:tc>`;
+        colAddr += span;
+      });
+      trs += `<hp:tr>${tcs}</hp:tr>`;
+      rowAddr++;
+    });
+    const gridCols = widths.length;
+    return `<hp:tbl id="${nextId()}" zOrder="0" numberingType="NONE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="${opts.repeatHeader ? 1 : 0}" rowCnt="${rows.length}" colCnt="${gridCols}" cellSpacing="0" borderFillIDRef="${opts.tableBF || opts.borderFill || 2}" noAdjust="0">` +
+      `<hp:sz width="${totalW}" widthRelTo="ABSOLUTE" height="${totalH}" heightRelTo="ABSOLUTE" protect="0"/>` +
+      `<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="0" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>` +
+      `<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="283" right="283" top="120" bottom="120"/>` +
+      `${trs}</hp:tbl>`;
+  }
+
+  function pic(img, wUnit, hUnit) {
+    const id = nextId();
+    return `<hp:pic id="${id}" zOrder="0" numberingType="NONE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="${id}000" reverse="0">` +
+      `<hp:offset x="0" y="0"/><hp:orgSz width="${wUnit}" height="${hUnit}"/><hp:curSz width="${wUnit}" height="${hUnit}"/>` +
+      `<hp:flip horizontal="0" vertical="0"/><hp:rotationInfo angle="0" centerX="${Math.round(wUnit / 2)}" centerY="${Math.round(hUnit / 2)}" rotateimage="0"/>` +
+      `<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/><hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>` +
+      `<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="${wUnit}" y="0"/><hc:pt2 x="${wUnit}" y="${hUnit}"/><hc:pt3 x="0" y="${hUnit}"/></hp:imgRect>` +
+      `<hp:imgClip left="0" right="${wUnit}" top="0" bottom="${hUnit}"/><hp:inMargin left="0" right="0" top="0" bottom="0"/>` +
+      `<hp:imgDim dimwidth="${wUnit}" dimheight="${hUnit}"/>` +
+      `<hc:img binaryItemIDRef="${img.name}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/>` +
+      `<hp:effects/><hp:sz width="${wUnit}" widthRelTo="ABSOLUTE" height="${hUnit}" heightRelTo="ABSOLUTE" protect="0"/>` +
+      `<hp:pos treatAsChar="1" affectLspacing="0" flowWithText="0" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="CENTER" vertOffset="0" horzOffset="0"/>` +
+      `<hp:outMargin left="0" right="0" top="0" bottom="0"/></hp:pic>`;
+  }
+
+  /* ---------- SVG → PNG ---------- */
+  async function rasterize(svg, targetW) {
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    try {
+      const img = new Image();
+      img.decoding = 'sync';
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      const nw = img.naturalWidth || 380, nh = img.naturalHeight || 140;
+      const scale = Math.max(1, Math.min(3, 900 / nw));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(nw * scale); cv.height = Math.round(nh * scale);
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      const dataUrl = cv.toDataURL('image/png');
+      const wUnit = Math.round(Math.min(nw * 75, targetW));
+      const hUnit = Math.round(wUnit * nh / nw);
+      return { data: dataUrl.split(',')[1], wUnit, hUnit };
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  const b64ToBytes = (b64) => {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  };
+
+  /* ---------- 본문 ---------- */
+  const NBSP = '\u00a0';
+  const keepUnit = (s) => String(s == null ? '' : s)
+    .replace(/(\d+(?:\.\d+)?)\s*(N|kg|cm|mm|km|mL|g|m|s|℃|%|L)\b/g, `$1${NBSP}$2`);
+
+  const fmtPts = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? String(Math.round(n * 10) / 10) : '';
+  };
+
+  function examTitle(m) {
+    const nm = String(m.examName || '');
+    const label = /고사$/.test(nm) && nm.length > 2 ? `(${nm.slice(0, -2)})고사` : `(${nm})`;
+    return `${m.year}학년도 (${m.grade})학년 (${m.semester})학기 ${label} (${m.subject})`;
+  }
+
+  async function buildSection(exam, opts) {
+    const m = exam.meta;
+    const items = exam.items || [];
+    const blocks = [];
+    const images = [];
+    const colW = COL_W;
+
+    // 1) 머리 표 — 주례여중 원본과 같이 2줄
+    const title = examTitle(m);
+    const hw1 = Math.round(CONTENT_W * 0.153);
+    const hw2 = Math.round(CONTENT_W * 0.40);
+    const hw3 = Math.round(CONTENT_W * 0.25);
+    const hw4 = CONTENT_W - hw1 - hw2 - hw3;
+    blocks.push(p([{ tbl: table([
+      [
+        { text: '과목코드', charPr: 3, paraPr: 1 },
+        { text: title, charPr: 2, paraPr: 1, span: 3, fill: 3 }
+      ],
+      [
+        { text: `${m.subjectCode || ''}`, charPr: 1, paraPr: 1 },
+        { text: `시행일시 : ${m.examDate || ''}`, charPr: 3, paraPr: 1, span: 2 },
+        { text: `${m.school || ''}`, charPr: 4, paraPr: 1 }
+      ]
+    ], { widths: [hw1, hw2, hw3, hw4], rowH: [4700, 2400] }) }], 1));
+
+    // 2) 2단 전환 — 문항배점 상자는 1쪽 왼쪽 단 맨 위
+    blocks.push(p([{ ctrl: colCtrl(2) }], 0));
+
+    const essay = items.filter(it => it.type === 'essay');
+    const choice = items.filter(it => it.type === 'choice');
+    const sumOf = (list) => list.reduce((s, it) => s + (Number(it.points) || 0), 0);
+    const totalPts = sumOf(items);
+    const boxParas = [{ text: `■ 총 ( ${items.length} )문항 --> ${totalPts}점`, charPr: 3, paraPr: 8 }];
+    if (choice.length) boxParas.push({ text: `   객관식 : ( ${choice.length} )문항(${sumOf(choice)}점)`, charPr: 3, paraPr: 8 });
+    if (essay.length) boxParas.push({ text: `   서답형 : ( ${essay.length} )문항(${sumOf(essay)}점)`, charPr: 3, paraPr: 8 });
+    boxParas.push({ text: '• 모든 문항에 배점 표시되어 있음.', charPr: 3, paraPr: 8 });
+    blocks.push(p([{ tbl: table([
+      [{ text: '문항배점', charPr: 4, paraPr: 1 }],
+      [{ paras: boxParas }]
+    ], { widths: [colW - 1200], rowH: [1200, 4400] }) }], 1));
+    if (m.notice) blocks.push(p([{ t: m.notice, charPr: 3 }], 2));
+
+    // 3) 문항 — 문항 안의 문단들은 단/쪽을 넘어 쪼개지지 않게 keepWithNext로 묶는다
+    const KEEP = { 0: 11, 3: 12, 7: 13, 4: 14, 1: 15 };
+    const withKeep = (xml) => xml.replace(/paraPrIDRef="(\d+)"/g, (m, id) => `paraPrIDRef="${KEEP[id] ?? id}"`);
+    for (const it of items) {
+      const itemXml = [];
+      const headRuns = [{ t: it.type === 'choice' ? `${it.no}. ` : `[서답형${it.no}] `, charPr: 1 }];
+      headRuns.push({ t: keepUnit(it.stem || ''), charPr: 0 });
+      headRuns.push({ t: it.type === 'choice' ? ` [${fmtPts(it.points)}점]` : ` [총${fmtPts(it.points)}점]`, charPr: 3 });
+      itemXml.push(p(headRuns, 0));
+      if (it.diagram) {
+        const img = await rasterize(it.diagram, colW - 1500);
+        img.name = `image${images.length + 1}`;
+        images.push(img);
+        itemXml.push(p([{ pic: pic(img, img.wUnit, img.hUnit) }], 1));
+      }
+      if (it.table) {
+        const heads = it.table.header || [];
+        const rowsData = (it.table.rows || []).map(r => {
+          const out = r.slice(0, heads.length);
+          while (out.length < heads.length) out.push('');
+          return out;
+        });
+        const widths = Array(Math.max(1, heads.length)).fill(Math.floor((colW - 1400) / Math.max(1, heads.length)));
+        const rows = [heads.map(h => ({ text: h, charPr: 3, paraPr: 1, fill: 4 }))]
+          .concat(rowsData.map(r => r.map(c => ({ text: keepUnit(c), charPr: 3, paraPr: 1 }))));
+        itemXml.push(p([{ tbl: table(rows, { widths, rowH: rows.map(() => 1400) }) }], 1));
+      }
+      if (it.type === 'choice') {
+        const marks = ['①', '②', '③', '④', '⑤'];
+        (it.choices || []).forEach((c, i) => itemXml.push(p([{ t: `${marks[i]} ${keepUnit(c)}`, charPr: 5 }], 4)));
+      } else {
+        (it.parts || []).forEach(part => {
+          const runs = [{ t: `${part.label}. ${keepUnit(part.question)}`, charPr: 5 }];
+          if (part.points != null && part.points !== '') runs.push({ t: ` [${fmtPts(part.points)}점]`, charPr: 3 });
+          itemXml.push(p(runs, 3));
+          (part.blanks && part.blanks.length ? part.blanks : ['풀이과정']).forEach(b => {
+            itemXml.push(p([{ t: `• ${b}:`, charPr: 5 }], 7));
+            itemXml.push(p([{ t: ' ', charPr: 5 }], 7));
+            itemXml.push(p([{ t: ' ', charPr: 5 }], 7));
+          });
+        });
+      }
+      itemXml.forEach((xml, idx) => blocks.push(idx < itemXml.length - 1 ? withKeep(xml) : xml));
+      blocks.push(p([{ t: ' ', charPr: 5 }], 2));
+    }
+
+    if (opts.includeKey !== false) {
+      blocks.push(p([{ ctrl: colCtrl(1) }], 0, { pageBreak: true }));
+      blocks.push(p([{ t: '정답 및 해설', charPr: 6 }], 6));
+      const choices = items.filter(it => it.type === 'choice');
+      if (choices.length) {
+        const widths = [5000].concat(choices.map(() => Math.floor((CONTENT_W - 5000) / choices.length)));
+        const rows = [
+          [{ text: '문항', charPr: 4, paraPr: 1, fill: 4 }].concat(choices.map(c => ({ text: String(c.no), charPr: 3, paraPr: 1, fill: 4 }))),
+          [{ text: '정답', charPr: 4, paraPr: 1 }].concat(choices.map(c => ({ text: `${c.answer || ''}`, charPr: 1, paraPr: 1 })))
+        ];
+        blocks.push(p([{ tbl: table(rows, { widths, rowH: [1500, 1500] }) }], 1));
+      }
+      items.forEach(it => {
+        const out = [];
+        out.push({ t: `${it.no}. ${it.intent ? '출제의도: ' + it.intent : ''}`, charPr: 2 === 0 ? 0 : 5 });
+        blocks.push(p(out, 8));
+        if (it.type === 'choice') {
+          blocks.push(p([{ t: `정답: ${'①②③④⑤'[(it.answer || 1) - 1]}  ${it.explanation || ''}`, charPr: 0 }], 8));
+        } else {
+          (it.parts || []).forEach(part => {
+            blocks.push(p([{ t: `${part.label} 정답: ${part.answer || ''}`, charPr: 0 }], 8));
+            if (part.rubric) blocks.push(p([{ t: `채점기준: ${part.rubric}`, charPr: 3 }], 8));
+          });
+        }
+        if (it.wrongNote) blocks.push(p([{ t: `오답풀이: ${it.wrongNote}`, charPr: 3 }], 8));
+        blocks.push(p([{ t: ' ', charPr: 3 }], 2));
+      });
+    }
+
+    return { xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${blocks.join('')}</hs:sec>`, images };
+  }
+
+  function contentHpf(images) {
+    const imgs = images.map(im => `<opf:item id="${im.name}" href="BinData/${im.name}.png" media-type="image/png" isEmbeded="1"/>`).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><opf:package ${NS} version="" unique-identifier="" id="">
+<opf:metadata><opf:title/><opf:language>ko</opf:language><opf:meta name="creator" content="text">과학 출제 스튜디오</opf:meta><opf:meta name="CreatedDate" content="text"/><opf:meta name="ModifiedDate" content="text"/></opf:metadata>
+<opf:manifest><opf:item id="header" href="Contents/header.xml" media-type="application/xml"/><opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/>${imgs}</opf:manifest>
+<opf:spine><opf:itemref idref="header" linear="yes"/><opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>`;
+  }
+
+  const versionXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="0" buildNumber="1" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="11, 0, 0, 3524 WIN32LEWindows_8"/>`;
+  const settingsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"><ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>`;
+  const containerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/></ocf:rootfiles></ocf:container>`;
+  const manifestXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>`;
+
+  /* =====================================================================
+     학교 .hwpx 양식 복제 엔진
+     - 업로드한 원본의 header.xml은 **바이트 그대로** 다시 넣는다(글꼴·charPr·paraPr·
+       borderFill·style 보존).
+     - section0.xml은 첫 문단(secPr·머리말·꼬리말·단 설정)과 머리 표/문항배점 표를
+       문자열 그대로 살리고, 본문 문항 영역만 원본의 paraPrIDRef/charPrIDRef를 달아 새로 만든다.
+     - DOMParser/XMLSerializer로 다시 쓰지 않고 원문 문자열을 잘라 쓰므로 네임스페이스가 깨지지 않는다.
+     ===================================================================== */
+  const tplErr = (code, detail) => { const e = new Error(code); e.code = code; if (detail) e.detail = detail; return e; };
+  const decXml = (s) => String(s == null ? '' : s)
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&#10;/g, '\n').replace(/&amp;/g, '&');
+  const toU8 = (input) => input instanceof Uint8Array ? input : new Uint8Array(input);
+
+  function parseXml(text) {
+    if (!text || !/^\s*</.test(String(text).replace(/^\uFEFF/, ''))) return null;
+    try {
+      const doc = new DOMParser().parseFromString(String(text).replace(/^\uFEFF/, ''), 'application/xml');
+      if (!doc || doc.getElementsByTagName('parsererror').length) return null;
+      return doc;
+    } catch (e) { return null; }
+  }
+  const allEls = (node, name) => Array.from(node.getElementsByTagName('*')).filter(e => e.localName === name);
+  const firstEl = (node, name) => allEls(node, name)[0] || null;
+  const fragText = (xml) => {
+    let out = '';
+    String(xml).replace(/<hp:t(?:\s[^>]*)?>([\s\S]*?)<\/hp:t>/g, (m, inner) => { out += decXml(inner); return m; });
+    return out;
+  };
+  const textRuns = (xml) => {
+    const out = [];
+    String(xml).replace(/<hp:t(?:\s[^>]*)?>([\s\S]*?)<\/hp:t>/g, (m, inner) => { out.push(decXml(inner)); return m; });
+    return out;
+  };
+
+  /* ---- 문단 스캐너: 중첩(<hp:p> 안 표 안 <hp:p>)을 깊이로 구분 ---- */
+  function scanParas(xml) {
+    const re = /<hp:p\b([^>]*?)(\/?)>|<\/hp:p>/g;
+    const stack = [];
+    const out = [];
+    let m;
+    while ((m = re.exec(xml))) {
+      if (m[0] === '</hp:p>') {
+        const s = stack.pop();
+        if (s != null) out.push({ start: s, end: re.lastIndex, depth: stack.length + 1, xml: xml.slice(s, re.lastIndex) });
+      } else if (m[2] === '/') {
+        out.push({ start: m.index, end: re.lastIndex, depth: stack.length + 1, xml: m[0] });
+      } else {
+        stack.push(m.index);
+      }
+    }
+    return out.sort((a, b) => a.start - b.start);
+  }
+  function scanTopParas(xml) {
+    const all = scanParas(xml);
+    return all.filter(p => !all.some(q => q !== p && q.start < p.start && q.end >= p.end));
+  }
+  function scanLeafParas(xml) {
+    const all = scanParas(xml);
+    return all.filter(p => !all.some(q => q !== p && q.start > p.start && q.end <= p.end));
+  }
+
+  function rewriteTexts(xml, fn) {
+    return String(xml).replace(/<hp:t(\s[^>]*)?>([\s\S]*?)<\/hp:t>/g, (m, attr, inner) => {
+      const next = fn(decXml(inner), inner);
+      if (next == null) return m;
+      return `<hp:t${attr || ''}>${esc(next)}</hp:t>`;
+    });
+  }
+  const modeOf = (counts) => {
+    let best = null, n = -1;
+    counts.forEach((c, k) => { if (c > n) { n = c; best = k; } });
+    return best;
+  };
+  const addCount = (counts, k) => counts.set(k, (counts.get(k) || 0) + 1);
+
+  function analyseHeader(doc) {
+    const fontfaces = {};
+    allEls(doc, 'fontface').forEach(ff => {
+      const lang = ff.getAttribute('lang') || '';
+      fontfaces[lang] = allEls(ff, 'font').map(f => f.getAttribute('face') || '');
+    });
+    const charPrs = new Map();
+    allEls(doc, 'charPr').forEach(cp => {
+      const fr = firstEl(cp, 'fontRef');
+      charPrs.set(String(cp.getAttribute('id')), {
+        id: String(cp.getAttribute('id')),
+        height: Number(cp.getAttribute('height') || 0),
+        hangul: fr ? Number(fr.getAttribute('hangul') || 0) : 0,
+        bold: !!firstEl(cp, 'bold'),
+        color: cp.getAttribute('textColor') || '#000000'
+      });
+    });
+    const paraPrs = new Map();
+    allEls(doc, 'paraPr').forEach(pp => {
+      const al = firstEl(pp, 'align');
+      const ls = firstEl(pp, 'lineSpacing');
+      const intent = firstEl(pp, 'intent');
+      paraPrs.set(String(pp.getAttribute('id')), {
+        id: String(pp.getAttribute('id')),
+        align: al ? (al.getAttribute('horizontal') || '') : '',
+        lineSpacing: ls ? Number(ls.getAttribute('value') || 0) : 0,
+        indent: intent ? Number(intent.getAttribute('value') || 0) : 0
+      });
+    });
+    const borderFills = allEls(doc, 'borderFill').map(b => ({ id: String(b.getAttribute('id')), filled: !!firstEl(b, 'fillBrush') }));
+    const faces = (id) => {
+      const c = charPrs.get(String(id));
+      if (!c) return '';
+      const list = fontfaces.HANGUL && fontfaces.HANGUL.length ? fontfaces.HANGUL : (fontfaces.LATIN || []);
+      return list[c.hangul] || list[0] || '';
+    };
+    const pt = (id) => { const c = charPrs.get(String(id)); return c ? Math.round(c.height) / 100 : 0; };
+    return { fontfaces, charPrs, paraPrs, borderFills, faces, pt };
+  }
+
+  function splitSection(text) {
+    const open = text.match(/<hs:sec\b[^>]*>/);
+    const close = text.lastIndexOf('</hs:sec>');
+    if (!open || close < 0) return null;
+    const headEnd = open.index + open[0].length;
+    const inner = text.slice(headEnd, close);
+    return { head: text.slice(0, headEnd), tail: text.slice(close), inner, paras: scanTopParas(inner) };
+  }
+
+  const RE_PRESERVE = /<hp:secPr\b|<hp:footer\b|<hp:header\b|<hp:masterPage\b|<hp:colPr\b/;
+  const RE_TBL = /<hp:tbl\b/;
+  const RE_HEAD_TBL = /학년도|과목코드|시험\s*범위/;
+  const RE_POINTS_TBL = /문항배점|배점\s*현황/;
+  const RE_NOTICE = /답안지의 해당란|답은 답안지|바르게 기입/;
+
+  function analyseTemplate(secText, headerText) {
+    const doc = parseXml(headerText);
+    if (!doc) return null;
+    const H = analyseHeader(doc);
+    const S = splitSection(secText);
+    if (!S) return null;
+    const secDoc = parseXml(secText);
+    const secPr = secDoc ? firstEl(secDoc, 'secPr') : null;
+    if (!secPr) return null;
+    const pagePr = firstEl(secPr, 'pagePr');
+    const marginEl = pagePr ? firstEl(pagePr, 'margin') : null;
+    const page = pagePr ? {
+      w: Number(pagePr.getAttribute('width') || 59528),
+      h: Number(pagePr.getAttribute('height') || 84188),
+      landscape: pagePr.getAttribute('landscape') || 'WIDELY'
+    } : { w: PAGE_W, h: PAGE_H, landscape: 'WIDELY' };
+    const margins = marginEl ? {
+      l: Number(marginEl.getAttribute('left') || 0), r: Number(marginEl.getAttribute('right') || 0),
+      t: Number(marginEl.getAttribute('top') || 0), b: Number(marginEl.getAttribute('bottom') || 0),
+      header: Number(marginEl.getAttribute('header') || 0), footer: Number(marginEl.getAttribute('footer') || 0)
+    } : { l: ML, r: MR, t: MT, b: MB, header: 2834, footer: 1701 };
+
+    let colEl = null;
+    allEls(SEC_DOC_ALL(secDoc), 'colPr').forEach(c => {
+      if (!colEl || Number(c.getAttribute('colCount') || 1) > Number(colEl.getAttribute('colCount') || 1)) colEl = c;
+    });
+    const colCount = colEl ? Math.max(1, Number(colEl.getAttribute('colCount') || 1)) : 1;
+    const colGap = colEl ? Number(colEl.getAttribute('sameGap') || 0) : 0;
+    const colXml = colEl ? (secText.match(/<hp:colPr\b[^>]*\/>/) || [''])[0] : '';
+
+    // 문단 분류
+    const headTbl = S.paras.map(p => ({ p, x: S.inner.slice(p.start, p.end) }))
+      .find(o => RE_TBL.test(o.x) && RE_HEAD_TBL.test(fragText(o.x)) && !RE_POINTS_TBL.test(fragText(o.x)));
+    const pointsTbl = S.paras.map(p => ({ p, x: S.inner.slice(p.start, p.end) }))
+      .find(o => RE_TBL.test(o.x) && RE_POINTS_TBL.test(fragText(o.x)));
+    const noticePara = S.paras.map(p => ({ p, x: S.inner.slice(p.start, p.end) }))
+      .find(o => !RE_TBL.test(o.x) && RE_NOTICE.test(fragText(o.x)));
+    const footerEl = firstEl(secDoc, 'footer');
+    const wholeText = fragText(secText);
+    const schoolFromFooter = (wholeText.match(/\(([^()]{2,24}(?:중학교|고등학교|학교))\)/) || [])[1] || '';
+
+    // 본문(문항) 문단에서 실제 사용된 스타일 Id 추출
+    const bodyParas = S.paras.map(p => S.inner.slice(p.start, p.end)).filter(x =>
+      !RE_PRESERVE.test(x) && !(RE_TBL.test(x) && RE_HEAD_TBL.test(fragText(x)) && !RE_POINTS_TBL.test(fragText(x))) &&
+      !(RE_TBL.test(x) && RE_POINTS_TBL.test(fragText(x))));
+    const charCounts = new Map(), paraCounts = new Map(), styleCounts = new Map();
+    bodyParas.forEach(x => {
+      x.replace(/<hp:run\b[^>]*charPrIDRef="(\d+)"/g, (m, id) => { addCount(charCounts, id); return m; });
+      x.replace(/<hp:p\b[^>]*paraPrIDRef="(\d+)"/g, (m, id) => { addCount(paraCounts, id); return m; });
+      x.replace(/<hp:p\b[^>]*styleIDRef="(\d+)"/g, (m, id) => { addCount(styleCounts, id); return m; });
+    });
+    if (!charCounts.size) S.paras.forEach(p => {
+      S.inner.slice(p.start, p.end).replace(/<hp:run\b[^>]*charPrIDRef="(\d+)"/g, (m, id) => { addCount(charCounts, id); return m; });
+    });
+    const bodyChar = modeOf(charCounts) || '0';
+    const bodyPara = modeOf(paraCounts) || '0';
+    const styleId = modeOf(styleCounts) || '0';
+
+    // 제목 스타일: 머리 표의 '학년도' 글자에 쓰인 charPr
+    let titleChar = null;
+    if (headTbl) {
+      headTbl.x.replace(/<hp:run\b([^>]*)>([\s\S]*?)<\/hp:run>/g, (m, attr, inner) => {
+        if (titleChar == null && /학년도/.test(fragText(inner))) {
+          const mm = attr.match(/charPrIDRef="(\d+)"/);
+          if (mm) titleChar = mm[1];
+        }
+        return m;
+      });
+    }
+    // 표 테두리 채우기 Id (원본에 있는 것만 사용)
+    let tableBF = null, cellBF = null, headerFill = null;
+    const tblSrc = pointsTbl ? pointsTbl.x : (headTbl ? headTbl.x : '');
+    const mTbl = tblSrc.match(/<hp:tbl\b[^>]*borderFillIDRef="(\d+)"/);
+    if (mTbl) tableBF = mTbl[1];
+    const tcIds = [];
+    tblSrc.replace(/<hp:tc\b[^>]*borderFillIDRef="(\d+)"/g, (m, id) => { tcIds.push(id); return m; });
+    const bfFilled = (id) => { const b = H.borderFills.find(x => x.id === String(id)); return !!(b && b.filled); };
+    const plainIds = tcIds.filter(id => !bfFilled(id));
+    const tcCounts = new Map();
+    plainIds.forEach(id => addCount(tcCounts, id));
+    cellBF = modeOf(tcCounts) || '';
+    headerFill = tcIds.find(id => bfFilled(id)) || '';
+    const ids = H.borderFills.map(b => b.id);
+    if (!tableBF && ids.length) tableBF = ids[Math.min(2, ids.length - 1)];
+    if (!cellBF) cellBF = ids[1] || ids[0] || '1';
+    if (!headerFill) headerFill = cellBF;
+
+    return {
+      H, S, page, margins, colCount, colGap, colXml,
+      headTbl, pointsTbl, noticePara, hasFooter: !!footerEl, schoolFromFooter,
+      bodyChar, bodyPara, styleId, titleChar: titleChar || bodyChar, tableBF, cellBF, headerFill
+    };
+  }
+  // secPr가 secDoc 루트일 때 getElementsByTagName('*')가 루트를 건너뛰지 않도록
+  const SEC_DOC_ALL = (doc) => doc || { getElementsByTagName: () => [] };
+
+  function pickIds(A) {
+    const H = A.H;
+    const bodyChar = H.charPrs.has(A.bodyChar) ? A.bodyChar : '0';
+    const bodyPara = H.paraPrs.has(A.bodyPara) ? A.bodyPara : '0';
+    const bodyH = (H.charPrs.get(bodyChar) || { height: 1000 }).height;
+    let smallChar = null, boldChar = null, bestSmall = -1;
+    H.charPrs.forEach(c => {
+      if (c.id === bodyChar) return;
+      if (c.height > 0 && c.height <= bodyH * 0.9 && c.height > bestSmall) { bestSmall = c.height; smallChar = c.id; }
+    });
+    H.charPrs.forEach(c => {
+      if (boldChar == null && c.bold && Math.abs(c.height - bodyH) < 1) boldChar = c.id;
+    });
+    // 소문항/선지용 문단: 들여쓰기가 있는 paraPr 을 고른다
+    const indented = Array.from(H.paraPrs.values()).filter(p => p.indent > 0).sort((a, b) => a.indent - b.indent);
+    const partPara = indented.length ? indented[0].id : bodyPara;
+    const choicePara = indented.length > 1 ? indented[1].id : (indented.length ? indented[0].id : bodyPara);
+    const centers = Array.from(H.paraPrs.values()).filter(p => p.align === 'CENTER' && p.indent === 0);
+    const centerPara = centers.length ? centers[0].id : bodyPara;
+    const titles = Array.from(H.paraPrs.values()).filter(p => p.align === 'CENTER').sort((a, b) => a.indent - b.indent);
+    const titlePara = titles.length ? titles[0].id : bodyPara;
+    const contentW = A.page.w - A.margins.l - A.margins.r;
+    const colW = Math.floor((contentW - A.colGap * (A.colCount - 1)) / A.colCount);
+    return {
+      bodyChar, bodyPara, styleId: A.styleId, titleChar: A.titleChar,
+      smallChar: smallChar || bodyChar, boldChar: boldChar || bodyChar,
+      partPara, choicePara, centerPara, titlePara,
+      tableBF: A.tableBF, cellBF: A.cellBF, headerFill: A.headerFill || A.cellBF,
+      contentW, colW: colW > 2000 ? colW : Math.floor(contentW)
+    };
+  }
+
+  const maxIdIn = (xml) => {
+    let max = 0;
+    String(xml).replace(/\bid="(\d+)"/g, (m, n) => { const v = Number(n); if (v > max) max = v; return m; });
+    return max;
+  };
+  const sumPts = (list) => list.reduce((s, it) => s + (Number(it.points) || 0), 0);
+
+  const TPL_ERROR_GUIDE = {
+    hwp: '.hwp는 구버전(바이너리) 형식이라 스타일을 복제할 수 없습니다.',
+    encrypted: '이 .hwpx는 암호가 걸려 있어 안을 읽을 수 없습니다.',
+    nothwpx: 'HWPX 파일이 아니거나 한글 문서 구조가 없습니다.',
+    corrupt: '파일을 열지 못했습니다. 압축이 깨졌거나 확장자만 .hwpx인 파일일 수 있습니다.',
+    damaged: '문서 구조(Contents/header.xml·section0.xml)를 읽지 못했습니다.',
+    empty: '파일이 비어 있습니다.'
+  };
+  const TPL_HOWTO = '한컴 한글에서 그 파일을 열고 → [도구 → 보안 설정] 또는 문서 암호를 풀고 → 파일 → 다른 이름으로 저장 → 파일 형식 “HWPX(*.hwpx)”로 저장한 파일을 올려 주세요.';
+
+  async function inspectTemplate(input, fileName) {
+    const u8 = toU8(input);
+    if (!u8 || u8.length < 64) throw tplErr('empty');
+    if (u8[0] === 0xD0 && u8[1] === 0xCF && u8[2] === 0x11 && u8[3] === 0xE0) throw tplErr('hwp');
+    let zip;
+    try { zip = await JSZip.loadAsync(u8); }
+    catch (e) {
+      const ascii = new TextDecoder('latin1').decode(u8.slice(0, 40));
+      throw tplErr(/HWP Document File/.test(ascii) ? 'hwp' : 'corrupt');
+    }
+    const names = Object.keys(zip.files);
+    const has = (n) => names.indexOf(n) >= 0;
+    if (has('META-INF/manifest.xml')) {
+      const man = await zip.file('META-INF/manifest.xml').async('string');
+      if (/encryption-data/i.test(man)) throw tplErr('encrypted');
+    }
+    if (!has('Contents/header.xml') || !has('Contents/section0.xml')) throw tplErr('nothwpx');
+    const hText = new TextDecoder('utf-8').decode(await zip.file('Contents/header.xml').async('uint8array')).replace(/^\uFEFF/, '');
+    const sText = new TextDecoder('utf-8').decode(await zip.file('Contents/section0.xml').async('uint8array')).replace(/^\uFEFF/, '');
+    if (!/^\s*</.test(hText) || !/^\s*</.test(sText)) throw tplErr('encrypted');
+    const A = analyseTemplate(sText, hText);
+    if (!A) throw tplErr('damaged');
+    const ids = pickIds(A);
+    const bodyChar = A.H.charPrs.get(ids.bodyChar) || { height: 1000 };
+    const para = A.H.paraPrs.get(ids.bodyPara) || { lineSpacing: 0 };
+    const headRuns = A.headTbl ? textRuns(A.headTbl.x) : [];
+    const titleText = (headRuns.find(t => /학년도/.test(t)) || '').trim();
+    const codeText = (headRuns.map(t => t.trim()).find(t => /^\d{2}$/.test(t)) || '');
+    return {
+      ok: true,
+      fileName: fileName || '',
+      size: u8.length,
+      columns: A.colCount,
+      page: A.page, margins: A.margins,
+      font: A.H.faces(ids.bodyChar) || '기본 글꼴',
+      fontPt: Math.round(bodyChar.height) / 100,
+      lineSpacing: para.lineSpacing || 0,
+      titleFont: A.H.faces(ids.titleChar) || '',
+      titlePt: A.H.pt(ids.titleChar),
+      hasHeadTable: !!A.headTbl,
+      hasPointsTable: !!A.pointsTbl,
+      hasFooter: A.hasFooter,
+      originalTitle: titleText.trim(),
+      originalCode: codeText,
+      originalSchool: A.schoolFromFooter
+    };
+  }
+
+  /* 머리 표: 구조·테두리·셀 서식은 그대로 두고 시험 정보 글자만 바꾼다 */
+  function adjustHeadTable(xml, exam, A) {
+    const m = exam.meta || {};
+    const title = examTitle(m);
+    const when = `시행일시 : ${m.examDate || ''}`;
+    const school = m.school || '';
+    const code = m.subjectCode || '';
+    const runs = textRuns(xml).map(t => t.trim());
+    const origTitle = runs.find(t => /학년도/.test(t)) || '';
+    const origCode = runs.find(t => /^\d{2}$/.test(t)) || '';
+    const origSchool = runs.find(t => /(학교)$/.test(t) && !/과목/.test(t)) || A.schoolFromFooter || '';
+    const origWhen = runs.find(t => /^시행일시/.test(t)) || '';
+    // 칸(셀) 단위로 처리: 제목·시행일시는 그 칸의 첫 글자만 새 값으로, 나머지 조각은 비운다
+    const fillCell = (cell, value) => {
+      let first = true;
+      return rewriteTexts(cell, (t) => {
+        if (!t.trim()) return null;
+        if (first) { first = false; return value; }
+        return '';
+      });
+    };
+    return String(xml).replace(/<hp:tc\b[^>]*>[\s\S]*?<\/hp:tc>/g, (cell) => {
+      const txt = fragText(cell).trim();
+      if (!txt) return cell;
+      if (/학년도/.test(txt) || (origTitle && txt === origTitle)) return fillCell(cell, title);
+      if (/^시행일시/.test(txt) || (origWhen && txt === origWhen)) return fillCell(cell, when);
+      return rewriteTexts(cell, (t) => {
+        const s = t.trim();
+        if (!s) return null;
+        if (origSchool && s === origSchool) return school;
+        if (origCode && s === origCode) return code;
+        return null;
+      });
+    });
+  }
+
+  /* 문항배점 표: 숫자만 새 시험 기준으로 */
+  function adjustPointsTable(xml, exam) {
+    const items = exam.items || [];
+    const choice = items.filter(i => i.type === 'choice');
+    const essay = items.filter(i => i.type === 'essay');
+    const total = sumPts(items);
+    const lines = [];
+    const paras = scanLeafParas(xml);
+    let out = '', cursor = 0;
+    paras.forEach(p => {
+      const txt = fragText(p.xml).replace(/\s+/g, ' ').trim();
+      let rep = null;
+      if (/^■?\s*총/.test(txt) && /문항/.test(txt)) rep = `■ 총 ( ${items.length} )문항 --> ${total}점`;
+      else if (/^객관식/.test(txt)) rep = choice.length ? `   객관식 : ( ${choice.length} )문항(${sumPts(choice)}점)` : '';
+      else if (/^서답형/.test(txt)) rep = essay.length ? `   서답형 : ( ${essay.length} )문항(${sumPts(essay)}점)` : '';
+      if (rep === null) return;
+      out += xml.slice(cursor, p.start);
+      if (rep !== '') out += rewriteTexts(p.xml, (t) => t.trim() === txt ? rep : null);
+      cursor = p.end;
+      lines.push(rep);
+    });
+    out += xml.slice(cursor);
+    return { xml: out, lines };
+  }
+
+  /* 꼬리말: 틀·서식은 그대로, 안의 학교명·학년만 새 시험에 맞게 (글자만 교체) */
+  function adjustFooter(xml, exam, A) {
+    const m = exam.meta || {};
+    const origSchool = A.schoolFromFooter || '';
+    const newSchool = m.school || origSchool;
+    const grade = m.footerGrade || m.grade;
+    return rewriteTexts(xml, (t) => {
+      const s = t.trim();
+      if (!s) return null;
+      if (/^\d학년\s+\S+$/.test(s)) return `${grade}학년 ${m.subject || ''} `;
+      if (origSchool && s.indexOf(origSchool) >= 0 && newSchool) return s.split(origSchool).join(newSchool);
+      return null;
+    });
+  }
+
+  function noticeParagraphXml(text, ids) {
+    return p([{ t: text, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId });
+  }
+
+  function generatedPointsXml(exam, ids) {
+    const items = exam.items || [];
+    const choice = items.filter(i => i.type === 'choice');
+    const essay = items.filter(i => i.type === 'essay');
+    const total = sumPts(items);
+    const lines = [`■ 총 ( ${items.length} )문항 --> ${total}점`];
+    if (choice.length) lines.push(`   객관식 : ( ${choice.length} )문항(${sumPts(choice)}점)`);
+    if (essay.length) lines.push(`   서답형 : ( ${essay.length} )문항(${sumPts(essay)}점)`);
+    lines.push('• 모든 문항에 배점 표시되어 있음.');
+    return lines.map(t => p([{ t, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId })).join('');
+  }
+
+  function generatedHeadTableXml(exam, ids) {
+    const m = exam.meta || {};
+    const title = examTitle(m);
+    const W = ids.contentW;
+    const w1 = Math.round(W * 0.153), w2 = Math.round(W * 0.40), w3 = Math.round(W * 0.25);
+    const w4 = W - w1 - w2 - w3;
+    const tbl = table([
+      [{ text: '과목코드', charPr: ids.smallChar, paraPr: ids.centerPara }, { text: title, charPr: ids.titleChar, paraPr: ids.centerPara, span: 3, fill: ids.headerFill }],
+      [{ text: `${m.subjectCode || ''}`, charPr: ids.bodyChar, paraPr: ids.centerPara },
+        { text: `시행일시 : ${m.examDate || ''}`, charPr: ids.smallChar, paraPr: ids.centerPara, span: 2 },
+        { text: `${m.school || ''}`, charPr: ids.boldChar, paraPr: ids.centerPara }]
+    ], { widths: [w1, w2, w3, w4], rowH: [4700, 2400], tableBF: ids.tableBF, cellBF: ids.cellBF });
+    return p([{ tbl }], ids.bodyPara, { styleId: ids.styleId });
+  }
+
+  async function buildItemParas(exam, ids, ctx) {
+    const out = [];
+    const colW = ids.colW;
+    for (const it of exam.items || []) {
+      const headRuns = [
+        { t: it.type === 'choice' ? `${it.no}. ` : `[서답형${it.no}] `, charPr: ids.boldChar },
+        { t: keepUnit(it.stem || ''), charPr: ids.bodyChar },
+        { t: it.type === 'choice' ? ` [${fmtPts(it.points)}점]` : ` [총${fmtPts(it.points)}점]`, charPr: ids.smallChar }
+      ];
+      out.push(p(headRuns, ids.bodyPara, { styleId: ids.styleId }));
+      if (it.diagram) {
+        const img = await rasterize(it.diagram, colW - 1500);
+        if (img && img.data) {
+          img.name = ctx.imageName();
+          ctx.images.push(img);
+          out.push(p([{ pic: pic(img, img.wUnit, img.hUnit) }], ids.centerPara, { styleId: ids.styleId }));
+        }
+      }
+      if (it.table && it.table.header && it.table.header.length) {
+        const heads = it.table.header;
+        const rowsData = (it.table.rows || []).map(r => {
+          const o = r.slice(0, heads.length);
+          while (o.length < heads.length) o.push('');
+          return o;
+        });
+        const widths = Array(heads.length).fill(Math.floor((colW - 1400) / heads.length));
+        const rows = [heads.map(h => ({ text: h, charPr: ids.smallChar, paraPr: ids.centerPara, fill: ids.headerFill }))]
+          .concat(rowsData.map(r => r.map(c => ({ text: keepUnit(c), charPr: ids.smallChar, paraPr: ids.centerPara }))));
+        out.push(p([{ tbl: table(rows, { widths, rowH: rows.map(() => 1400), tableBF: ids.tableBF, cellBF: ids.cellBF }) }], ids.centerPara, { styleId: ids.styleId }));
+      }
+      if (it.type === 'choice') {
+        const marks = ['①', '②', '③', '④', '⑤'];
+        (it.choices || []).forEach((c, i) => out.push(p([{ t: `${marks[i] || ''} ${keepUnit(c)}`, charPr: ids.bodyChar }], ids.choicePara, { styleId: ids.styleId })));
+      } else {
+        (it.parts || []).forEach(part => {
+          const runs = [{ t: `${part.label}. ${keepUnit(part.question)}`, charPr: ids.bodyChar }];
+          if (part.points != null && part.points !== '') runs.push({ t: ` [${fmtPts(part.points)}점]`, charPr: ids.smallChar });
+          out.push(p(runs, ids.partPara, { styleId: ids.styleId }));
+          (part.blanks && part.blanks.length ? part.blanks : ['풀이과정']).forEach(b => {
+            out.push(p([{ t: `• ${b}:`, charPr: ids.bodyChar }], ids.partPara, { styleId: ids.styleId }));
+            out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.partPara, { styleId: ids.styleId }));
+            out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.partPara, { styleId: ids.styleId }));
+          });
+        });
+      }
+      out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
+    }
+    return out;
+  }
+
+  async function buildKeyParas(exam, ids, ctx) {
+    const out = [];
+    if (ctx.colOneXml) out.push(p([{ ctrl: ctx.colOneXml }], ids.bodyPara, { styleId: ids.styleId, pageBreak: true }));
+    else out.push(p([{ t: ' ', charPr: ids.bodyChar }], ids.bodyPara, { styleId: ids.styleId, pageBreak: true }));
+    out.push(p([{ t: '정답 및 해설', charPr: ids.titleChar }], ids.titlePara, { styleId: ids.styleId }));
+    const choices = (exam.items || []).filter(it => it.type === 'choice');
+    if (choices.length) {
+      const widths = [5000].concat(choices.map(() => Math.floor((ids.contentW - 5000) / choices.length)));
+      const rows = [
+        [{ text: '문항', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill }].concat(choices.map(c => ({ text: String(c.no), charPr: ids.smallChar, paraPr: ids.centerPara, fill: ids.headerFill }))),
+        [{ text: '정답', charPr: ids.boldChar, paraPr: ids.centerPara }].concat(choices.map(c => ({ text: `${c.answer || ''}`, charPr: ids.bodyChar, paraPr: ids.centerPara })))
+      ];
+      out.push(p([{ tbl: table(rows, { widths, rowH: [1500, 1500], tableBF: ids.tableBF, cellBF: ids.cellBF }) }], ids.centerPara, { styleId: ids.styleId }));
+    }
+    (exam.items || []).forEach(it => {
+      out.push(p([{ t: `${it.no}. ${it.intent ? '출제의도: ' + it.intent : ''}`, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
+      if (it.type === 'choice') {
+        out.push(p([{ t: `정답: ${'①②③④⑤'[(it.answer || 1) - 1] || ''}  ${it.explanation || ''}`, charPr: ids.bodyChar }], ids.bodyPara, { styleId: ids.styleId }));
+      } else {
+        (it.parts || []).forEach(part => {
+          out.push(p([{ t: `${part.label} 정답: ${part.answer || ''}`, charPr: ids.bodyChar }], ids.bodyPara, { styleId: ids.styleId }));
+          if (part.rubric) out.push(p([{ t: `채점기준: ${part.rubric}`, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
+        });
+      }
+      if (it.wrongNote) out.push(p([{ t: `오답풀이: ${it.wrongNote}`, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
+      out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
+    });
+    return out;
+  }
+
+  async function buildFromTemplate(input, exam, opts = {}) {
+    const u8 = toU8(input);
+    const zip = await JSZip.loadAsync(u8);
+    const headerText = await zip.file('Contents/header.xml').async('string');
+    const secText = await zip.file('Contents/section0.xml').async('string');
+    const A = analyseTemplate(secText.replace(/^\uFEFF/, ''), headerText.replace(/^\uFEFF/, ''));
+    if (!A) throw tplErr('damaged');
+    const ids = pickIds(A);
+    pid = maxIdIn(A.S.inner) + 100;
+
+    const ctx = {
+      images: [],
+      imageName: () => {
+        let n = ctx.images.length + 1;
+        while (Object.prototype.hasOwnProperty.call(zip.files, `BinData/exam_img${n}.png`)) n += 1000;
+        return `exam_img${n}`;
+      },
+      colOneXml: A.colXml ? `<hp:ctrl>${A.colXml.replace(/colCount="\d+"/, 'colCount="1"').replace(/sameGap="\d+"/, 'sameGap="0"')}</hp:ctrl>` : ''
+    };
+
+    const blocks = [];
+    let seenHead = false, seenPoints = false, seenNotice = false;
+    for (const para of A.S.paras) {
+      const x = A.S.inner.slice(para.start, para.end);
+      const txt = fragText(x);
+      if (RE_PRESERVE.test(x) && !RE_TBL.test(x)) {
+        blocks.push(/<hp:footer\b/.test(x) ? adjustFooter(x, exam, A) : x);
+        continue;
+      }
+      if (RE_TBL.test(x) && RE_HEAD_TBL.test(txt) && !RE_POINTS_TBL.test(txt) && !seenHead) {
+        blocks.push(adjustHeadTable(x, exam, A)); seenHead = true; continue;
+      }
+      if (RE_TBL.test(x) && RE_POINTS_TBL.test(txt) && !seenPoints) {
+        blocks.push(adjustPointsTable(x, exam).xml); seenPoints = true; continue;
+      }
+      if (!RE_TBL.test(x) && RE_NOTICE.test(txt) && !seenNotice) {
+        const notice = (exam.meta && exam.meta.notice) || '';
+        seenNotice = true;
+        if (notice) {
+          let first = true;
+          blocks.push(rewriteTexts(x, (t) => {
+            if (!t.trim()) return null;
+            if (first) { first = false; return notice; }
+            return '';
+          }));
+        }
+        continue; // 안내 문구가 비면 문단째로 뺀다
+      }
+      // 그 밖의 문단 = 지난 시험의 문항/정답 → 여기서 끊고 새 문항으로 갈아끼운다
+      break;
+    }
+
+    if (!seenHead) blocks.push(generatedHeadTableXml(exam, ids));
+    if (!seenPoints) blocks.push(generatedPointsXml(exam, ids));
+    const notice = (exam.meta && exam.meta.notice) || '';
+    if (!seenNotice && notice) blocks.push(noticeParagraphXml(notice, ids));
+
+    blocks.push(...await buildItemParas(exam, ids, ctx));
+    if (opts.includeKey !== false) blocks.push(...await buildKeyParas(exam, ids, ctx));
+
+    const sectionXml = A.S.head + blocks.join('') + A.S.tail;
+
+    // 패키지: 원본의 모든 파일을 그대로, section0.xml과 (새 그림이 있으면) content.hpf만 교체
+    const outZip = new JSZip();
+    const names = Object.keys(zip.files);
+    const mime = names.indexOf('mimetype');
+    if (mime >= 0) outZip.file('mimetype', await zip.file('mimetype').async('uint8array'), { binary: true, compression: 'STORE' });
+    let contentHpf = null;
+    for (const name of names) {
+      const f = zip.files[name];
+      if (f.dir) continue;
+      if (name === 'mimetype') continue;
+      if (name === 'Contents/section0.xml') continue;
+      const data = await f.async('uint8array');
+      if (name === 'Contents/content.hpf') {
+        contentHpf = new TextDecoder('utf-8').decode(data);
+        continue;
+      }
+      outZip.file(name, data, { binary: true, date: f.date });
+    }
+    if (contentHpf != null) {
+      if (ctx.images.length) {
+        const items = ctx.images.map(im => `<opf:item id="${im.name}" href="BinData/${im.name}.png" media-type="image/png" isEmbeded="1"/>`).join('');
+        contentHpf = /<\/opf:manifest>/.test(contentHpf)
+          ? contentHpf.replace(/<\/opf:manifest>/, `${items}</opf:manifest>`)
+          : contentHpf;
+        ctx.images.forEach(im => outZip.file(`BinData/${im.name}.png`, b64ToBytes(im.data), { binary: true }));
+      }
+      outZip.file('Contents/content.hpf', contentHpf);
+    }
+    outZip.file('Contents/section0.xml', sectionXml);
+    return outZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/hwp+zip' });
+  }
+
+  window.HwpxTemplate = {
+    inspect: inspectTemplate,
+    build: buildFromTemplate,
+    guides: TPL_ERROR_GUIDE,
+    howto: TPL_HOWTO,
+    _debug: { splitSection, analyseTemplate, scanParas, fragText, pickIds }
+  };
+
+  window.buildHwpx = async function (exam, opts = {}) {
+    pid = 0;
+    const { xml, images } = await buildSection(exam, opts);
+    const zip = new JSZip();
+    zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE' });
+    zip.file('version.xml', versionXml);
+    zip.file('settings.xml', settingsXml);
+    zip.file('META-INF/container.xml', containerXml);
+    zip.file('META-INF/manifest.xml', manifestXml);
+    zip.file('Contents/content.hpf', contentHpf(images));
+    zip.file('Contents/header.xml', headerXml());
+    zip.file('Contents/section0.xml', xml);
+    images.forEach(im => zip.file(`BinData/${im.name}.png`, b64ToBytes(im.data), { binary: true }));
+    return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/hwp+zip' });
+  };
+})();

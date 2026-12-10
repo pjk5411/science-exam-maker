@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101828">
+<title>과학 출제 스튜디오 · 중학교 과학 시험지 자동 출제·조판</title>
+<meta name="description" content="중학교 과학 시험지를 설계하고, AI로 새 문항을 만들고, 성취기준·기출 중복을 자동 검수한 뒤 2단 시험지와 한글(.hwpx) 파일로 바로 내려받는 선생님용 웹앱.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231f4ed8'/%3E%3Cpath d='M26 14h12v10l10 22a6 6 0 0 1-5.5 8.6H21.5A6 6 0 0 1 16 46l10-22z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="22" height="22"><path d="M13 4h6v5.2l4.9 11.4A3.6 3.6 0 0 1 20.6 26H11.4a3.6 3.6 0 0 1-3.3-5.4L13 9.2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M10.6 18h10.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </span>
+      <div class="brand-text">
+        <strong>과학 출제 스튜디오</strong>
+        <span>설계 → 생성·검수 → 시험지·한글</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="save-state" id="saveState" title="브라우저에 자동 저장됩니다">자동 저장</span>
+      <button class="btn btn-ghost btn-sm" id="btnHelp" type="button">사용 안내</button>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="단계">
+    <button class="tab-btn is-active" data-tab="1" type="button"><span class="tab-no">1</span>출제 설계</button>
+    <button class="tab-btn" data-tab="2" type="button"><span class="tab-no">2</span>생성·검수</button>
+    <button class="tab-btn" data-tab="3" type="button"><span class="tab-no">3</span>시험지·HWPX</button>
+  </nav>
+</header>
+
+<main class="app">
+  <!-- ================= TAB 1 ================= -->
+  <section class="panel is-active" id="panel-1" aria-label="출제 설계">
+    <div class="panel-head">
+      <div>
+        <h1>출제 설계</h1>
+        <p>시험 정보와 평가계획 성취기준, 문항 구성을 정하면 생성 프롬프트와 검수 기준이 함께 만들어집니다.</p>
+      </div>
+      <button class="btn btn-soft" id="btnResetBlueprint" type="button">처음부터</button>
+    </div>
+
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h2>시험 기본 정보</h2>
+            <span class="hint">머리 표·꼬리말에 그대로 들어갑니다</span>
+          </div>
+          <div class="field">
+            <label for="m-school">학교명</label>
+            <input id="m-school" type="text" autocomplete="off" placeholder="예: 주례여자중학교">
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="m-year">학년도</label>
+              <input id="m-year" type="text" inputmode="numeric" autocomplete="off" placeholder="2026">
+            </div>
+            <div class="field">
+              <label for="m-semester">학기</label>
+              <div class="seg" id="m-semester" role="group" aria-label="학기">
+                <button type="button" data-val="1">1학기</button>
+                <button type="button" data-val="2" class="is-on">2학기</button>
+              </div>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>학년</label>
+              <div class="seg" id="m-grade" role="group" aria-label="학년">
+                <button type="button" data-val="1" class="is-on">1학년</button>
+                <button type="button" data-val="2">2학년</button>
+                <button type="button" data-val="3">3학년</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>고사명</label>
+              <div class="seg seg-wrap" id="m-exam" role="group" aria-label="고사명">
+                <button type="button" data-val="중간고사" class="is-on">중간고사</button>
+                <button type="button" data-val="기말고사">기말고사</button>
+              </div>
+            </div>
+          </div>
+          <div class="row-3">
+            <div class="field">
+              <label for="m-subject">과목</label>
+              <input id="m-subject" type="text" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="m-code">과목코드</label>
+              <input id="m-code" type="text" inputmode="numeric" autocomplete="off" placeholder="06">
+            </div>
+            <div class="field">
+              <label for="m-footer">꼬리말 학년</label>
+              <input id="m-footer" type="text" readonly title="표지 학년과 자동으로 맞춰집니다">
+            </div>
+          </div>
+          <div class="field">
+            <label for="m-date">시행일시</label>
+            <input id="m-date" type="text" autocomplete="off" placeholder="2026. 10. 14. (수) 3교시">
+          </div>
+          <div class="field">
+            <label for="m-notice">답안 안내 문구</label>
+            <input id="m-notice" type="text" autocomplete="off" placeholder="문항에 따른 답은 답안지의 해당란에 바르게 기입하시오.">
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>문항 구성</h2>
+            <span class="hint">서답형·객관식 어떤 조합도 가능</span>
+          </div>
+          <div class="preset-row" id="presetRow">
+            <button type="button" class="chip-btn" data-preset="essay">서답형 100%</button>
+            <button type="button" class="chip-btn" data-preset="choice">객관식 100%</button>
+            <button type="button" class="chip-btn" data-preset="mixed">혼합(추천)</button>
+          </div>
+          <div class="blocks" id="blocksBody"></div>
+          <button class="btn btn-ghost btn-block" id="btnAddBlock" type="button">+ 문항 묶음 추가</button>
+          <div class="total-box" id="blockSummary"></div>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h2>평가계획 성취기준</h2>
+            <span class="hint">2022 개정 · 중학교 과학 87개</span>
+          </div>
+          <div class="field">
+            <input id="stdSearch" type="search" placeholder="성취기준 코드·내용 검색 (예: 힘, 9과05)" autocomplete="off">
+          </div>
+          <div class="seg seg-sm" id="stdGradeFilter" role="group" aria-label="학년 필터">
+            <button type="button" data-val="0" class="is-on">전체</button>
+            <button type="button" data-val="1">1학년</button>
+            <button type="button" data-val="2">2학년</button>
+            <button type="button" data-val="3">3학년</button>
+          </div>
+          <div class="std-selected" id="stdSelected"></div>
+          <div class="std-units" id="stdUnits"></div>
+          <details class="add-custom">
+            <summary>성취기준 직접 추가</summary>
+            <div class="row-2">
+              <input id="stdCustomCode" type="text" placeholder="[9과00-00]">
+              <input id="stdCustomText" type="text" placeholder="성취기준 문장">
+            </div>
+            <button class="btn btn-soft btn-block" id="stdAddCustom" type="button">목록에 추가</button>
+          </details>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>중복 방지 DB</h2>
+            <span class="hint">작년 기출·출판사 문항</span>
+          </div>
+          <p class="card-desc">상황(소재)·수치·질문 관점이 겹치지 않도록 한 줄에 한 문항씩 넣어 두세요. 자동 검수에서 이 목록과 대조합니다.</p>
+          <textarea id="avoidText" rows="7" placeholder="예) 2025년 2학기 중간고사 3번: 줄다리기에서 두 팀이 당기는 힘 300 N과 250 N일 때 줄의 움직임"></textarea>
+          <div class="avoid-foot">
+            <span class="hint" id="avoidCount">0줄</span>
+            <button class="btn btn-soft btn-sm" id="btnAvoidSample" type="button">예시 불러오기 (힘과 운동)</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="cta-row">
+      <div class="cta-info" id="ctaInfo"></div>
+      <button class="btn btn-primary" id="btnGo2" type="button">생성·검수로 →</button>
+    </div>
+  </section>
+
+  <!-- ================= TAB 2 ================= -->
+  <section class="panel" id="panel-2" aria-label="생성 및 검수">
+    <div class="panel-head">
+      <div>
+        <h1>생성 · 검수</h1>
+        <p>복붙 모드(무료) 또는 API 원클릭으로 문항 JSON을 받아오면, 성취기준·중복·형식 검사가 바로 돌아갑니다.</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-soft" id="btnSample" type="button">샘플 시험지 체험</button>
+      </div>
+    </div>
+
+    <div class="mode-switch seg seg-lg" id="modeSwitch" role="group" aria-label="생성 방식">
+      <button type="button" data-mode="copy" class="is-on">복붙 모드 · 0원</button>
+      <button type="button" data-mode="api">API 원클릭</button>
+    </div>
+
+    <div class="mode-panel">
+      <div class="stack" id="copyColumn">
+        <section class="card">
+          <div class="card-head">
+            <h2>① 출제 프롬프트</h2>
+            <span class="badge badge-blue" id="promptMeta">설계 자동 반영</span>
+          </div>
+          <p class="card-desc">설계 탭의 모든 조건(성취기준·문항 구성·금지 목록·JSON 스키마)이 담겨 있습니다. 클로드·챗지피티·제미나이 어디에 붙여도 됩니다.</p>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-grow" id="btnCopyPrompt" type="button">프롬프트 복사</button>
+            <button class="btn btn-ghost" id="btnTogglePrompt" type="button">펼치기</button>
+          </div>
+          <pre class="prompt-box is-collapsed" id="promptOut"></pre>
+        </section>
+      </div>
+
+      <div class="stack" id="apiColumn" hidden>
+        <section class="card">
+          <div class="card-head">
+            <h2>① API 연결</h2>
+            <span class="hint">키는 이 브라우저에만 저장</span>
+          </div>
+          <div class="seg seg-sm" id="apiProvider" role="group" aria-label="API 제공자">
+            <button type="button" data-val="gemini" class="is-on">Gemini</button>
+            <button type="button" data-val="openai">OpenAI</button>
+            <button type="button" data-val="claude">Claude</button>
+          </div>
+          <div class="field">
+            <label for="apiModel">모델</label>
+            <input id="apiModel" type="text" list="modelList" autocomplete="off" spellcheck="false">
+            <datalist id="modelList"></datalist>
+          </div>
+          <div class="field">
+            <label for="apiKey">API 키</label>
+            <div class="key-row">
+              <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza... / sk-... / sk-ant-...">
+              <button class="btn btn-ghost btn-icon" id="btnToggleKey" type="button" aria-label="키 보기">보기</button>
+            </div>
+            <p class="micro" id="keyHelp"></p>
+          </div>
+          <div class="btn-row" style="margin-top:2px">
+            <button class="btn btn-primary btn-grow" id="btnGenerate" type="button">문항 생성 시작</button>
+            <button class="btn btn-ghost" id="btnTestApi" type="button">연결 테스트</button>
+          </div>
+          <div class="api-status" id="apiStatus" hidden></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="stack">
+        <section class="card">
+          <div class="card-head">
+            <h2>② 결과 JSON 붙여넣기</h2>
+            <span class="hint">복붙·API 모두 같은 형식</span>
+          </div>
+          <textarea id="jsonIn" rows="8" spellcheck="false" placeholder="{ &quot;meta&quot;: { ... }, &quot;items&quot;: [ ... ] }"></textarea>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-grow" id="btnLoadJson" type="button">불러오기</button>
+            <label class="btn btn-ghost file-btn">파일 열기<input type="file" id="fileJson" accept=".json,application/json" hidden></label>
+          </div>
+          <p class="micro" id="jsonHint">샘플로 형식을 먼저 확인해 보세요.</p>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card" id="checkCard">
+          <div class="card-head">
+            <h2>③ 자동 검수</h2>
+            <span class="badge" id="checkBadge" hidden></span>
+          </div>
+          <div id="checkResult">
+            <div class="empty">
+              <strong>아직 검수할 시험지가 없습니다</strong>
+              <p>샘플을 불러오거나 생성 결과를 넣으면 성취기준 매핑표와 검수 결과가 나타납니다.</p>
+              <button class="btn btn-soft" id="btnSample2" type="button">샘플 불러오기</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="cta-row">
+      <div class="cta-info" id="ctaInfo2"></div>
+      <button class="btn btn-primary" id="btnGo3" type="button">시험지 미리보기로 →</button>
+    </div>
+  </section>
+
+  <!-- ================= TAB 3 ================= -->
+  <section class="panel" id="panel-3" aria-label="시험지 미리보기">
+    <div class="panel-head">
+      <div>
+        <h1>시험지 · HWPX</h1>
+        <p>학교 양식(머리 표 + 2단 + 꼬리말) 그대로 미리 보고, 한글 파일로 내려받으세요.</p>
+      </div>
+    </div>
+
+    <section class="card tpl-card" id="tplCard">
+      <div class="card-head">
+        <h2>🏫 학교 .hwpx 양식</h2>
+        <span class="badge badge-ok" id="tplBadge" hidden>양식 적용 중</span>
+      </div>
+      <p class="card-desc">한컴 한글에서 <b>암호를 풀고 .hwpx로 저장한 학교 시험지 원본</b>을 올리면, 그 파일의 글꼴·글자 크기·줄간격·표 틀·머리말/꼬리말을 <b>한 글자도 바꾸지 않고</b> 새 문항만 갈아끼워 내려받습니다. 내년에 학교가 바뀌어도 새 .hwpx 하나만 올리면 됩니다.</p>
+      <div class="tpl-actions">
+        <label class="btn btn-primary file-btn" id="tplPick">🏫 학교 .hwpx 양식 올리기
+          <input type="file" id="tplFile" accept=".hwpx,application/hwp+zip" hidden></label>
+        <button class="btn btn-ghost" id="btnTplReset" type="button" hidden>기본 양식으로 초기화</button>
+      </div>
+      <div class="tpl-status is-off" id="tplStatus"></div>
+      <div class="tpl-info" id="tplInfo" hidden></div>
+    </section>
+
+    <div class="preview-bar">
+      <div class="seg seg-sm" id="viewMode" role="group" aria-label="보기">
+        <button type="button" data-val="student" class="is-on">학생용</button>
+        <button type="button" data-val="teacher">교사용</button>
+      </div>
+      <div class="zoom">
+        <button class="btn btn-ghost btn-icon" id="zoomOut" type="button" aria-label="축소">−</button>
+        <span id="zoomVal">100%</span>
+        <button class="btn btn-ghost btn-icon" id="zoomIn" type="button" aria-label="확대">+</button>
+        <button class="btn btn-ghost btn-sm" id="zoomFit" type="button">맞춤</button>
+      </div>
+      <div class="preview-actions">
+        <button class="btn btn-soft btn-sm" id="btnSaveJson" type="button">JSON 저장</button>
+        <button class="btn btn-soft btn-sm" id="btnPrint" type="button">인쇄 / PDF</button>
+        <button class="btn btn-primary btn-sm" id="btnHwpx" type="button">.hwpx 다운로드</button>
+      </div>
+    </div>
+    <div class="hw-status" id="hwStatus" hidden></div>
+
+    <div class="paper-wrap" id="paperArea">
+      <div class="empty empty-paper">
+        <strong>시험지가 없습니다</strong>
+        <p>2단계에서 샘플을 불러오면 이곳에 학교 양식 시험지가 나타납니다.</p>
+        <button class="btn btn-soft" id="btnSample3" type="button">샘플 불러오기</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="help" id="helpDialog">
+  <form method="dialog">
+    <h2>3단계로 끝내는 시험지</h2>
+    <ol>
+      <li><b>출제 설계</b> — 학교·학년·고사, 평가계획 성취기준, 문항 구성(서답형/객관식 자유), 작년 기출·출판사 금지 목록을 정합니다.</li>
+      <li><b>생성·검수</b> — <b>복붙 모드</b>는 프롬프트를 복사해 클로드·챗지피티에 붙이고 JSON을 받아옵니다(추가 비용 0원). <b>API 모드</b>는 Gemini·OpenAI·Claude 키를 넣으면 원클릭으로 생성합니다(키는 이 브라우저에만 저장).</li>
+      <li><b>자동 검수</b> — ① 평가계획에 없는 성취기준 문항 ② 평가계획 성취기준 누락 ③ 기출·출판사 중복 ④ 배점 100점·보기 5개·꼬리말 학년을 검사합니다.</li>
+      <li><b>시험지·HWPX</b> — 학생용/교사용을 오가며 확인하고 <b>.hwpx</b>로 내려받아 한글에서 마무리합니다.</li>
+    </ol>
+    <p class="micro">문항의 과학적 정확성은 생성 후 선생님이 한 번 더 확인하세요. 검수는 형식·범위·중복을 잡아 주는 안전장치입니다.</p>
+    <button class="btn btn-primary btn-block" value="close">확인</button>
+  </form>
+</dialog>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="standards.js"></script>
+<script src="sample.js"></script>
+<script src="hwpx.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
