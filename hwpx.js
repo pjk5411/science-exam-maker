@@ -920,10 +920,10 @@ ${paraProperties}
     const colXml = colEl ? (secText.match(/<hp:colPr\b[^>]*\/>/) || [''])[0] : '';
 
     // 문단 분류
-    const headTbl = S.paras.map(p => ({ p, x: S.inner.slice(p.start, p.end) }))
-      .find(o => RE_TBL.test(o.x) && RE_HEAD_TBL.test(fragText(o.x)) && !RE_POINTS_TBL.test(fragText(o.x)));
-    const pointsTbl = S.paras.map(p => ({ p, x: S.inner.slice(p.start, p.end) }))
-      .find(o => RE_TBL.test(o.x) && RE_POINTS_TBL.test(fragText(o.x)));
+    // 한 문단에 표가 여러 개일 수 있으므로 표 단위로 찾는다
+    const allTbls = outerEls(S.inner, 'tbl').map(t => ({ x: t.xml }));
+    const headTbl = allTbls.find(o => RE_HEAD_TBL.test(fragText(o.x)) && !RE_POINTS_TBL.test(fragText(o.x)));
+    const pointsTbl = allTbls.find(o => RE_POINTS_TBL.test(fragText(o.x)));
     const noticePara = S.paras.map(p => ({ p, x: S.inner.slice(p.start, p.end) }))
       .find(o => !RE_TBL.test(o.x) && RE_NOTICE.test(fragText(o.x)));
     const footerEl = firstEl(secDoc, 'footer');
@@ -1309,6 +1309,285 @@ ${paraProperties}
     return { ok: true, header: h, linePara: String(ppId), tightPara: String(ppId + 1), lineBF: String(bfId), boxBF: String(bfId2) };
   }
 
+  /* =====================================================================
+     학교 원본 표 살리기 — 표·칸의 테두리와 글자 모양은 원본 그대로, 내용만 새 시험으로
+     ===================================================================== */
+  /* 가장 바깥의 <hp:tag> 요소들 (안쪽에 중첩된 표의 같은 태그는 건너뛴다) */
+  function outerEls(xml, tag) {
+    const re = new RegExp(`<hp:(tbl|${tag})(?=[\\s>])[^>]*?(/?)>|</hp:(tbl|${tag})>`, 'g');
+    const out = [];
+    const stack = [];
+    let m, start = -1, depth = -1, base = null;   // base: 처음 만난 요소의 표 중첩 깊이
+    while ((m = re.exec(xml))) {
+      if (m[1]) {
+        if (m[2]) continue;
+        if (m[1] === tag && start < 0) {
+          const d = stack.filter(t => t === 'tbl').length;
+          if (base === null) base = d;
+          if (d === base) { start = m.index; depth = stack.length; }
+        }
+        stack.push(m[1]);
+      } else {
+        stack.pop();
+        if (m[3] === tag && start >= 0 && stack.length === depth) {
+          out.push({ start, end: re.lastIndex, xml: xml.slice(start, re.lastIndex) });
+          start = -1;
+        }
+      }
+    }
+    return out;
+  }
+  const replaceSpans = (xml, spans, fn) => {
+    let out = '', cur = 0;
+    spans.forEach((s, i) => { out += xml.slice(cur, s.start) + fn(s.xml, i); cur = s.end; });
+    return out + xml.slice(cur);
+  };
+  const dropLineSeg = (xml) => String(xml).replace(/<hp:linesegarray>[\s\S]*?<\/hp:linesegarray>/g, '');
+
+  /* 여러 글자 조각(run)에 걸친 문구도 찾아 바꾼다 — 조각별 글자 모양은 유지 */
+  function editText(xml, rules) {
+    const re = /<hp:t>([^<]*)<\/hp:t>/g;
+    const segs = [];
+    let m;
+    while ((m = re.exec(xml))) segs.push(decXml(m[1]));
+    if (!segs.length) return xml;
+    rules.forEach(([pattern, value]) => {
+      const joined = segs.join('');
+      const hit = pattern.exec(joined);
+      if (!hit || value == null) return;
+      let from = hit.index, to = from + hit[0].length, pos = 0, placed = false;
+      for (let i = 0; i < segs.length; i++) {
+        const a = pos, b = pos + segs[i].length;
+        pos = b;
+        if (b <= from || a >= to) continue;
+        const head = segs[i].slice(0, Math.max(0, from - a));
+        const tail = segs[i].slice(Math.max(0, to - a));
+        segs[i] = head + (placed ? '' : String(value)) + tail;
+        placed = true;
+      }
+    });
+    let k = 0;
+    return xml.replace(re, () => `<hp:t>${esc(segs[k++])}</hp:t>`);
+  }
+  const editParas = (xml, rules) => replaceSpans(xml, scanLeafParas(xml).map(q => ({ start: q.start, end: q.end, xml: q.xml })), (x) => editText(x, rules));
+
+  function dateParts(meta) {
+    const m = String(meta.examDate || '').match(/(\d{4})\s*[.년]\s*(\d{1,2})\s*[.월]\s*(\d{1,2})\s*[.일]?\s*(?:\(([월화수목금토일])\))?\s*(?:(\d)\s*교시)?/);
+    return m ? { y: m[1], m: m[2], d: m[3], w: m[4] || null, p: m[5] || null } : {};
+  }
+  const shortExam = (meta) => String(meta.examName || '').replace(/고사$/, '');
+
+  /* 시험 정보(학년도·학년·학기·고사·시행일시) 글자 바꾸기 규칙 */
+  function infoRules(exam) {
+    const m = exam.meta || {};
+    const d = dateParts(m);
+    return [
+      [/\d{4}(?=\s*학년도)/, m.year],
+      [/(?<=\(\s*)\d(?=\s*\)\s*학년)/, m.grade],
+      [/(?<=\(\s*)\d(?=\s*\)\s*학기)/, m.semester],
+      [/(?<=\(\s*)(?:중간|기말)(?=\s*\)\s*고사)/, shortExam(m)],
+      [/\d{4}(?=\s*년\s*\()/, d.y],
+      [/(?<=\(\s*)\d+(?=\s*\)\s*월)/, d.m],
+      [/(?<=\(\s*)\d+(?=\s*\)\s*일)/, d.d],
+      [/(?<=일\s*\()[월화수목금토일](?=\))/, d.w],
+      [/(?<=\(\s*)\d(?=\s*\)\s*교시)/, d.p],
+      [/\d{4}(?=\.\s*\(\s*\d+\s*\)\.)/, d.y],
+      [/(?<=\d\.\s*\(\s*)\d+(?=\s*\)\.\s*\()/, d.m],
+      [/(?<=\)\.\s*\(\s*)\d+(?=\s*\)\.)/, d.d]
+    ];
+  }
+
+  /* 문항배점 표: 원본 문구는 두고 숫자만 */
+  function adjustPointsNumbers(tbl, exam) {
+    const items = exam.items || [];
+    const essay = items.filter(i => i.type === 'essay');
+    const choice = items.filter(i => i.type === 'choice');
+    return replaceSpans(tbl, scanLeafParas(tbl).map(q => ({ start: q.start, end: q.end, xml: q.xml })), (x) => {
+      const t = fragText(x);
+      const of = (list) => [[/(?<=\(\s*)\d+(?=\s*\)\s*문항)/, list.length], [/(?<=문항\s*\(\s*)\d+(?=\s*점)/, sumPts(list)]];
+      if (/총\s*\(/.test(t)) return editText(x, [[/(?<=총\s*\(\s*)\d+/, items.length], [/\d+(?=\s*점)/, sumPts(items)]]);
+      if (/서답형/.test(t)) return editText(x, of(essay));
+      if (/객관식|선택형|선다형/.test(t)) return editText(x, of(choice));
+      return x;
+    });
+  }
+
+  /* 시험지 첫 문단: 표마다 따로 판단한다(원본은 머리 표와 문항배점 표가 한 문단에 있다) */
+  function adjustTables(xml, exam, A) {
+    return replaceSpans(xml, outerEls(xml, 'tbl'), (tbl) => {
+      const t = fragText(tbl);
+      if (RE_POINTS_TBL.test(t)) return adjustPointsNumbers(tbl, exam);
+      if (!RE_HEAD_TBL.test(t)) return tbl;
+      const code = String((exam.meta || {}).subjectCode || '');
+      return replaceSpans(tbl, outerEls(tbl, 'tc'), (cell) => {
+        const s = fragText(cell).trim();
+        if (/^\d{2}$/.test(s)) return editParas(cell, [[/\d{2}/, code]]);
+        if (A.schoolFromFooter && s === A.schoolFromFooter) return editParas(cell, [[new RegExp(s), exam.meta.school || s]]);
+        return editParas(cell, infoRules(exam));
+      });
+    });
+  }
+
+  /* 시험지 꼬리말: 학년 숫자와, 손으로 적어 둔 전체 쪽수(/5)를 자동 쪽수로 */
+  function adjustExamFooter(xml, exam) {
+    const m = exam.meta || {};
+    const total = '<hp:t>/</hp:t><hp:ctrl><hp:autoNum num="1" numType="TOTAL_PAGE"><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar="" supscript="0"/></hp:autoNum></hp:ctrl>';
+    return String(xml).replace(/<hp:footer\b[\s\S]*?<\/hp:footer>/g, (f) => f
+      .replace(/<hp:t>\d(?=학년)/, `<hp:t>${esc(m.footerGrade || m.grade)}`)
+      .replace(/<hp:t>\/\d+<\/hp:t>/, total));
+  }
+
+  /* 원본의 문항 문단에서 글자·문단 모양을 그대로 가져온다 */
+  function sampleStyles(A) {
+    const paras = A.S.paras.map(q => A.S.inner.slice(q.start, q.end)).filter(x => !RE_TBL.test(x));
+    const pick = (re) => {
+      const x = paras.find(s => re.test(fragText(s).trim()));
+      if (!x) return null;
+      const runs = (x.match(/<hp:run\b[^>]*>(?:(?!<\/hp:run>)[\s\S])*?<hp:t>[^<]*\S[^<]*<\/hp:t>/g) || [])
+        .map(r => (r.match(/charPrIDRef="(\d+)"/) || [])[1]).filter(Boolean);
+      return { para: (x.match(/paraPrIDRef="(\d+)"/) || [])[1], runs };
+    };
+    return { stem: pick(/^\[서답형\s*1\]|^1\s*\./), part: pick(/^1-1\s*\./) };
+  }
+
+  const SOLID_BF = (id) => `<hh:borderFill id="${id}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/><hh:leftBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:rightBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:topBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:bottomBorder type="SOLID" width="0.12 mm" color="#000000"/></hh:borderFill>`;
+  /* 문항 속 자료 표에 쓸 '네 변 실선' 테두리를 하나 덧붙인다(원본 서식은 건드리지 않음) */
+  function addSolidBorder(header) {
+    const tag = header.match(/<hh:borderFills itemCnt="(\d+)">/);
+    if (!tag) return null;
+    let max = 0;
+    header.replace(/<hh:borderFill id="(\d+)"/g, (m, n) => { max = Math.max(max, Number(n)); return m; });
+    const id = max + 1;
+    return {
+      id: String(id),
+      header: header.replace(/<\/hh:borderFills>/, SOLID_BF(id) + '</hh:borderFills>').replace(tag[0], `<hh:borderFills itemCnt="${Number(tag[1]) + 1}">`)
+    };
+  }
+
+  /* 원본 칸(sample)의 테두리·여백·정렬을 유지한 채 글·위치·병합만 바꾼 칸 */
+  function makeCell(sample, lines, { row, rowSpan = 1, height }) {
+    const paraXml = scanLeafParas(sample)[0].xml;
+    const open = paraXml.match(/^<hp:p\b[^>]*>/)[0].replace(/pageBreak="1"/, 'pageBreak="0"');
+    const runs = paraXml.match(/<hp:run\b[^>]*charPrIDRef="\d+"/g) || ['<hp:run charPrIDRef="0"'];
+    const textRun = (sample.match(/<hp:run\b[^>]*charPrIDRef="(\d+)"[^>]*>(?:(?!<\/hp:run>)[\s\S])*?<hp:t>[^<]*\S[^<]*<\/hp:t>/) || [])[1]
+      || (runs[0].match(/charPrIDRef="(\d+)"/) || [])[1];
+    const body = (lines.length ? lines : ['']).map(t => `${open}<hp:run charPrIDRef="${textRun}">${t ? `<hp:t>${esc(t)}</hp:t>` : ''}</hp:run></hp:p>`).join('');
+    return sample
+      .replace(/(<hp:subList\b[^>]*>)[\s\S]*(<\/hp:subList>)/, `$1${body.replace(/\$/g, '$$$$')}$2`)
+      .replace(/rowAddr="\d+"/, `rowAddr="${row}"`)
+      .replace(/rowSpan="\d+"/, `rowSpan="${rowSpan}"`)
+      .replace(/(<hp:cellSz width="\d+" height=")\d+/, `$1${height}`);
+  }
+
+  /* 표의 머리행·끝행(총점)은 남기고 가운데 행을 새로 짠다 */
+  function rebuildTable(tbl, bodyRows, bodyH, hasTotal) {
+    const rows = outerEls(tbl, 'tr');
+    const head = rows[0], last = rows[rows.length - 1];
+    const parts = [head.xml.replace(/header="0"/g, 'header="1"')].concat(bodyRows);
+    const headH = Number((head.xml.match(/<hp:cellSz width="\d+" height="(\d+)"/) || [0, 3600])[1]);
+    let totalH = headH + bodyH;
+    if (hasTotal) {
+      parts.push(last.xml.replace(/rowAddr="\d+"/g, `rowAddr="${bodyRows.length + 1}"`));
+      totalH += Number((last.xml.match(/<hp:cellSz width="\d+" height="(\d+)"/) || [0, 3600])[1]);
+    }
+    return (tbl.slice(0, head.start) + parts.join('') + tbl.slice(last.end))
+      .replace(/rowCnt="\d+"/, `rowCnt="${parts.length}"`)
+      .replace(/(<hp:sz width="\d+" widthRelTo="ABSOLUTE" height=")\d+/, `$1${totalH}`)
+      .replace(/pageBreak="NONE"/, 'pageBreak="CELL"')
+      .replace(/repeatHeader="0"/, 'repeatHeader="1"');
+  }
+
+  /* 답안지·채점기준표: '문항번호' 머리행이 있는 본표를 찾아 행만 갈아끼운다. 못 찾으면 null */
+  function fillSchoolForm(sectionXml, exam, kind) {
+    const essays = (exam.items || []).filter(i => i.type === 'essay' && (i.parts || []).length);
+    if (!essays.length) return null;
+    const tables = outerEls(sectionXml, 'tbl');
+    const main = tables.find(t => {
+      const first = outerEls(t.xml, 'tr')[0];
+      return first && /문항\s*번호/.test(fragText(first.xml));
+    });
+    if (!main) return null;
+    const rows = outerEls(main.xml, 'tr');
+    const need = kind === 'answer' ? [4, 3] : [6, 4];
+    const s1 = rows[1] && outerEls(rows[1].xml, 'tc').map(c => c.xml);
+    const s2 = rows[2] && outerEls(rows[2].xml, 'tc').map(c => c.xml);
+    if (!s1 || !s2 || s1.length !== need[0] || s2.length !== need[1]) return null;
+
+    const bodyRows = [];
+    let r = 1, bodyH = 0;
+    essays.forEach(it => {
+      const heights = [];
+      const from = bodyRows.length;
+      it.parts.forEach((part, i) => {
+        const first = i === 0;
+        const span = it.parts.length;
+        const label = part.label || `${it.no}-${i + 1}`;
+        const pts = part.points != null ? fmtPts(part.points) : '';
+        let cells, h;
+        if (kind === 'answer') {
+          const slots = SEM.slotLines(part);
+          const lines = [];
+          slots.forEach((sl, k) => {
+            lines.push(slots.length === 1 ? `${label}. ${sl.label} :` : `${k ? '' : label + '. '}• ${sl.label}:`);
+            for (let n = 1; n < Math.min(sl.lines, 3); n++) lines.push('');
+          });
+          h = Math.max(2800, lines.length * 1350 + 500);
+          const [ans, score, mark] = first ? s1.slice(1) : s2;
+          cells = [makeCell(ans, lines, { row: r, height: h }), makeCell(score, [pts], { row: r, height: h }), makeCell(mark, [''], { row: r, height: h })];
+          if (first) cells.unshift(makeCell(s1[0], [String(it.no)], { row: r, rowSpan: span, height: h }));
+        } else {
+          const model = [`${label}. ${part.answer || ''}`];
+          if ((part.acceptedAnswers || []).length) model.push(`(유사) ${part.acceptedAnswers.join(' / ')}`);
+          const rule = String(part.rubric || '').split(/\s*\/\s*(?=[상중하]\s*:)/).filter(Boolean);
+          if (part.deductionRules) rule.push(`※ ${part.deductionRules}`);
+          const count = (list, per) => list.reduce((s, t) => s + Math.max(1, Math.ceil(t.length / per)), 0);
+          h = Math.max(1482, Math.max(count(model, 18), count(rule, 20)) * 1300 + 400);   // 모자라면 한/글이 늘린다
+          const [sub, ans, crit, partial] = first ? s1.slice(2) : s2;
+          cells = [makeCell(sub, [pts], { row: r, height: h }), makeCell(ans, model, { row: r, height: h }),
+            makeCell(crit, rule, { row: r, height: h }), makeCell(partial, [''], { row: r, height: h })];
+          if (first) cells.unshift(makeCell(s1[0], [String(it.no)], { row: r, rowSpan: span, height: h }),
+            makeCell(s1[1], [fmtPts(it.points)], { row: r, rowSpan: span, height: h }));
+        }
+        bodyRows.push(`<hp:tr>${cells.join('')}</hp:tr>`);
+        bodyH += h;
+        heights.push(h);
+        r++;
+      });
+      const sum = heights.reduce((a, b) => a + b, 0);
+      bodyRows[from] = replaceSpans(bodyRows[from], outerEls(bodyRows[from], 'tc'), (c) => /rowSpan="1"/.test(c) || it.parts.length === 1 ? c : c.replace(/(<hp:cellSz width="\d+" height=")\d+/, `$1${sum}`));
+    });
+    const newMain = rebuildTable(main.xml, bodyRows, bodyH, kind === 'answer');
+
+    // 본표 밖(머리 표·연도·결재란)은 시험 정보만 바꾼다
+    const m = exam.meta || {};
+    const adjust = (xml) => {
+      let out = replaceSpans(xml, outerEls(xml, 'tbl'), (tbl) => replaceSpans(tbl, outerEls(tbl, 'tr'), (tr) => {
+        const cells = outerEls(tr, 'tc');
+        return replaceSpans(tr, cells, (cell, i) => {
+          const t = fragText(cell).trim();
+          const next = cells[i + 1] ? fragText(cells[i + 1].xml).trim() : '';
+          if (/^\(.*\)$/.test(t) && next === '학년') return editParas(cell, [[/\d/, m.grade]]);
+          if (/^\(.*\)$/.test(t) && next === '학기') return editParas(cell, [[/\d/, m.semester]]);
+          if (/^\(.*\)$/.test(t) && next === '고사') return editParas(cell, [[/중간|기말/, shortExam(m)]]);
+          if (/^\([가-힣]+\)$/.test(t)) return editParas(cell, [[/[가-힣]+/, m.subject]]);
+          let c = editParas(cell, infoRules(exam));
+          const d = dateParts(m);
+          if (/교시/.test(t) && /^\d{4}\./.test(t)) c = editParas(c, [[/(?<=\(\s*)\d(?=\s*\)\s*교시)/, d.p]]);
+          return c;
+        });
+      }));
+      const outside = outerEls(out, 'tbl');
+      let result = '', cur = 0;
+      outside.forEach(s => { result += editText(out.slice(cur, s.start), [[/\d{4}(?=\s*학년도)/, m.year]]) + s.xml; cur = s.end; });
+      return result + editText(out.slice(cur), [[/\d{4}(?=\s*학년도)/, m.year]]);
+    };
+    const MARK = '<!--MAIN-->';
+    const around = sectionXml.slice(0, main.start) + MARK + sectionXml.slice(main.end);
+    const head = around.indexOf('>', around.indexOf('<hs:sec')) + 1;
+    const adjusted = around.slice(0, head) + adjust(around.slice(head));
+    return dropLineSeg(adjusted.replace(MARK, () => newMain));
+  }
+
   async function buildFromTemplate(input, exam, opts = {}) {
     const u8 = toU8(input);
     const zip = await JSZip.loadAsync(u8);
@@ -1340,6 +1619,30 @@ ${paraProperties}
       colOneXml: A.colXml ? `<hp:ctrl>${A.colXml.replace(/colCount="\d+"/, 'colCount="1"').replace(/sameGap="\d+"/, 'sameGap="0"')}</hp:ctrl>` : ''
     };
 
+    // 답안지·채점기준표: 원본 표를 살려 채운다. 구조가 다르면 아래의 기존 방식으로
+    if (!isExam) {
+      const filled = fillSchoolForm(secText.replace(/^\uFEFF/, ''), exam, doc);
+      if (filled) {
+        const out = new JSZip();
+        for (const name of Object.keys(zip.files)) {
+          const f = zip.files[name];
+          if (f.dir) continue;
+          const data = name === 'Contents/section0.xml' ? filled : await f.async('uint8array');
+          out.file(name, data, name === 'mimetype' ? { compression: 'STORE' } : {});
+        }
+        return out.generateAsync({ type: 'blob', mimeType: 'application/hwp+zip', compression: 'DEFLATE' });
+      }
+    }
+    if (isExam) {
+      // 원본 문항의 글자·문단 모양을 그대로 쓴다
+      const st = sampleStyles(A);
+      if (st.stem) { ids.bodyPara = st.stem.para; ids.boldChar = st.stem.runs[0] || ids.boldChar; ids.bodyChar = st.stem.runs[1] || ids.bodyChar; }
+      if (st.part) { ids.partPara = ids.choicePara = st.part.para; ids.bodyChar = st.part.runs[0] || ids.bodyChar; }
+      ids.smallChar = ids.bodyChar;
+      const solid = addSolidBorder(headerOut);
+      if (solid) { headerOut = solid.header; ids.tableBF = ids.cellBF = ids.headerFill = solid.id; }
+    }
+
     const blocks = [];
     let seenHead = false, seenPoints = false, seenNotice = false, seenTitle = false;
     for (const para of A.S.paras) {
@@ -1351,7 +1654,13 @@ ${paraProperties}
         blocks.push(keepX);
         continue;
       }
-      if (RE_TBL.test(x) && RE_HEAD_TBL.test(txt) && !RE_POINTS_TBL.test(txt) && !seenHead) {
+      if (isExam && RE_TBL.test(x) && (RE_HEAD_TBL.test(txt) || RE_POINTS_TBL.test(txt)) && !(seenHead && seenPoints)) {
+        blocks.push(adjustExamFooter(adjustTables(x, exam, A), exam));
+        seenHead = seenHead || RE_HEAD_TBL.test(txt);
+        seenPoints = seenPoints || RE_POINTS_TBL.test(txt);
+        continue;
+      }
+      if (!isExam && RE_TBL.test(x) && RE_HEAD_TBL.test(txt) && !RE_POINTS_TBL.test(txt) && !seenHead) {
         blocks.push(adjustHeadTable(x, exam, A)); seenHead = true; continue;
       }
       if (isExam) {
@@ -1391,9 +1700,10 @@ ${paraProperties}
     if (isExam) {
       if (!seenPoints) blocks.push(generatedPointsXml(exam, ids));
       const notice = (exam.meta && exam.meta.notice) || '';
-      if (!seenNotice && notice) blocks.push(noticeParagraphXml(notice, ids));
       blocks.push(...await buildItemParas(exam, ids, ctx, opts));
-      if (opts.includeKey !== false) blocks.push(...await buildKeyParas(exam, ids, ctx));
+      // 원본 맨 끝의 '확인 사항' 안내는 그대로 붙인다. 정답은 학교 원본처럼 넣지 않는다(채점기준표로 따로 제출)
+      const closing = A.S.paras.map(q => A.S.inner.slice(q.start, q.end)).reverse().find(x => /확인\s*사항/.test(fragText(x)) && !RE_PRESERVE.test(x));
+      if (closing) blocks.push(closing);
     } else {
       if (!seenTitle) blocks.push(p([{ t: titles[doc] || '', charPr: ids.titleChar }], ids.titlePara || ids.centerPara, { styleId: ids.styleId }));
       if (doc === 'answer') {
@@ -1408,7 +1718,7 @@ ${paraProperties}
       }
     }
 
-    const sectionXml = A.S.head + blocks.join('') + A.S.tail;
+    const sectionXml = dropLineSeg(A.S.head + blocks.join('') + A.S.tail);
 
     // 패키지: 원본의 모든 파일을 그대로, section0.xml과 (새 그림이 있으면) content.hpf만 교체
     const outZip = new JSZip();
@@ -1477,7 +1787,7 @@ ${paraProperties}
   /* 결재 4종 문서 — kind: exam | answer | rubric | map
      opts.templateBytes 가 있으면 그 학교 양식 구조·스타일을 그대로 쓰고 본문만 갈아끼운다 */
   window.buildDoc = async function (kind, exam, opts = {}) {
-    if (opts.templateBytes) return buildFromTemplate(opts.templateBytes, exam, Object.assign({}, opts, { doc: kind }));
+    if (opts.templateBytes && kind !== 'map') return buildFromTemplate(opts.templateBytes, exam, Object.assign({}, opts, { doc: kind }));
     if (kind === 'exam') {
       pid = 0;
       const { xml, images } = await buildSection(exam, opts);

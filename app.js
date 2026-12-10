@@ -1293,7 +1293,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     frags.forEach((el, i) => blocks.push({ el, h: measured[i], no: el.dataset.no, keep: el.dataset.keep === '1' }));
     let keyBlocks = [];
     if (state.view === 'teacher') {
-      keyBlocks = buildAnswerKeyBlocks();
+      keyBlocks = (state.template ? [] : buildAnswerKeyBlocks());
       const tmp = document.createElement('div');
       tmp.style.width = colW + 'px';
       meas.appendChild(tmp);
@@ -1665,6 +1665,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   const renderTemplate = () => renderTpl('exam');
 
   function activeTpl() {
+    if (state.doc === 'map') return null;   // 분류표는 학교 양식이 없으므로 항상 기본(가운데)
     if (state.doc === 'answer') return state.tplAnswer || state.template;
     if (state.doc === 'rubric') return state.tplRubric || state.template;
     return state.template;
@@ -1755,7 +1756,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   async function exportHwpx(kind, btn) {
     if (!state.exam) { toast('먼저 시험지를 불러오세요'); return; }
     const st = $('#hwStatus');
-    const tpl = tplOf(kind);
+    const tpl = kind === 'map' ? null : tplOf(kind);
     btn.disabled = true;
     const oldLabel = btn.textContent;
     btn.textContent = '생성 중…';
@@ -1780,7 +1781,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   function docPaperClass() {
     const tpl = state.doc === 'answer' ? (state.tplAnswer || null)
       : state.doc === 'rubric' ? (state.tplRubric || null)
-        : state.template;
+        : state.doc === 'map' ? null : state.template;
     return 'paper' + (tpl ? ' use-tpl' : '');
   }
 
@@ -2166,7 +2167,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 
   async function buildDocBlob(kind) {
     const opts = { includeKey: true, blankMode: state.blankMode };
-    const bytes = tplBytes(kind);
+    const bytes = kind === 'map' ? null : tplBytes(kind);
     if (bytes) opts.templateBytes = bytes;
     return window.buildDoc(kind, state.exam, opts);
   }
