@@ -22,6 +22,8 @@
     },
     standards: ['9과05-01', '9과05-02', '9과05-03', '9과05-04'],
     customStandards: [],
+    stdNotes: {},        // { '9과05-01': { diff: '자동|하|중|상', memo: '오개념·중점 포인트' } }
+    tone: '',            // 전체 출제 기조 · 추가 요청
     blocks: [
       { type: 'essay', count: 4, pointsEach: 15, subs: 3 },
       { type: 'choice', count: 5, pointsEach: 8, subs: 0 }
@@ -241,11 +243,87 @@
     const c = normalizeCode(code);
     return (window.STANDARDS_FLAT || []).find(s => s.code === c) || customList().find(s => normalizeCode(s.code) === c);
   }
+
+  /* ---- 성취기준별 난이도 · 오개념 메모 ---- */
+  const DIFF_LEVELS = ['자동', '하', '중', '상'];
+  const DIFF_GUIDE = {
+    '하': '교과서 개념 확인 수준 — 단일 개념·한 단계 계산, 익숙한 상황',
+    '중': '개념을 새 상황에 적용 — 두 단계 추론, 표·그래프 자료 해석',
+    '상': '여러 개념 결합·조건 판단·오개념 함정 — 서답형은 풀이 과정 3단계 이상'
+  };
+  function stdNote(code) {
+    const k = normalizeCode(code);
+    const n = (state.bp.stdNotes || {})[k];
+    return {
+      diff: n && DIFF_LEVELS.includes(n.diff) ? n.diff : '자동',
+      memo: n && n.memo ? String(n.memo) : ''
+    };
+  }
+  function isStdNoteSet(code) { const n = stdNote(code); return n.diff !== '자동' || !!n.memo; }
+  function setStdNote(code, patch) {
+    const k = normalizeCode(code);
+    const next = Object.assign(stdNote(k), patch);
+    state.bp.stdNotes = state.bp.stdNotes || {};
+    if (next.diff === '자동' && !String(next.memo || '').trim()) delete state.bp.stdNotes[k];
+    else state.bp.stdNotes[k] = { diff: next.diff, memo: String(next.memo || '') };
+    updateStdDetailBadge();
+    renderPrompt(); scheduleSave();
+  }
+  function updateStdDetailBadge() {
+    const badge = $('#stdDetailBadge');
+    if (!badge) return;
+    const codes = state.bp.standards.map(normalizeCode);
+    const n = codes.filter(isStdNoteSet).length;
+    badge.textContent = codes.length ? `${codes.length}개 중 ${n}개 지정` : '성취기준 없음';
+    badge.className = 'badge' + (n ? ' badge-blue' : '');
+  }
+  function renderStdDetails() {
+    const box = $('#stdDetailList');
+    if (!box) return;
+    const empty = $('#stdDetailEmpty');
+    const codes = state.bp.standards.map(normalizeCode);
+    box.innerHTML = '';
+    if (empty) empty.hidden = codes.length > 0;
+    codes.forEach(code => {
+      const s = stdByCode(code);
+      const note = stdNote(code);
+      const row = document.createElement('div');
+      row.className = 'sd-row' + (isStdNoteSet(code) ? ' is-set' : '');
+      row.dataset.code = code;
+      row.innerHTML = `
+        <div class="sd-head">
+          <span class="sd-code">${esc(code)}</span>
+          <span class="sd-text" title="${esc(s ? s.text : '')}">${esc(s ? s.text : '직접 추가한 성취기준')}</span>
+        </div>
+        <div class="sd-controls">
+          <div class="seg seg-sm sd-seg" role="group" aria-label="${esc(code)} 난이도">
+            ${DIFF_LEVELS.map(d => `<button type="button" data-diff="${d}" class="${d === note.diff ? 'is-on' : ''}">${d}</button>`).join('')}
+          </div>
+          <input class="sd-memo" type="text" maxlength="200" autocomplete="off" value="${esc(note.memo)}"
+            placeholder="예: 작용·반작용과 힘의 평형 구분, 단위 환산 함정 출제" aria-label="${esc(code)} 오개념·중점 포인트">
+        </div>`;
+      row.querySelectorAll('.sd-seg button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          row.querySelectorAll('.sd-seg button').forEach(b => b.classList.toggle('is-on', b === btn));
+          setStdNote(code, { diff: btn.dataset.diff });
+          row.classList.toggle('is-set', isStdNoteSet(code));
+        });
+      });
+      const memo = row.querySelector('.sd-memo');
+      memo.addEventListener('input', () => {
+        setStdNote(code, { memo: memo.value });
+        row.classList.toggle('is-set', isStdNoteSet(code));
+      });
+      box.appendChild(row);
+    });
+    updateStdDetailBadge();
+  }
   function renderStdChips() {
     const box = $('#stdSelected');
     box.innerHTML = '';
     if (!state.bp.standards.length) {
       box.innerHTML = '<span class="std-chip ghost">선택한 성취기준 없음</span>';
+      renderStdDetails();
       return;
     }
     state.bp.standards.forEach(code => {
@@ -261,6 +339,7 @@
       box.appendChild(chip);
     });
     box.insertAdjacentHTML('beforeend', `<span class="std-chip ghost">${state.bp.standards.length}개 선택</span>`);
+    renderStdDetails();
   }
   function renderStdUnits() {
     const box = $('#stdUnits');
@@ -318,6 +397,23 @@
       return `- [${normalizeCode(code)}] ${s ? s.text : '(직접 추가한 성취기준)'}`;
     }).join('\n') || '- (선택 없음)';
   }
+  function stdGuideLines() {
+    const lines = [];
+    state.bp.standards.map(normalizeCode).forEach(code => {
+      const n = stdNote(code);
+      const bits = [];
+      if (n.diff !== '자동') bits.push(`난이도 ${n.diff}`);
+      if (n.memo) bits.push(`오개념·중점 — ${n.memo}`);
+      if (bits.length) lines.push(`- [${code}] ${bits.join(' / ')}`);
+    });
+    return lines.join('\n') || '- (지정 없음 — 모든 성취기준 자동 난이도)';
+  }
+  function stdDiffUsed() {
+    return state.bp.standards.map(normalizeCode).some(c => stdNote(c).diff !== '자동');
+  }
+  function stdNoteCount() {
+    return state.bp.standards.map(normalizeCode).filter(isStdNoteSet).length;
+  }
   function compositionText() {
     const c = composition();
     const lines = [];
@@ -334,6 +430,9 @@
   function buildPrompt() {
     const m = state.bp.meta;
     const c = composition();
+    const diffBlock = stdDiffUsed()
+      ? `\n\n[난이도 기준 — 위에서 지정한 난이도에 이 뜻을 적용]\n${DIFF_LEVELS.filter(d => d !== '자동').map(d => `- ${d}: ${DIFF_GUIDE[d]}`).join('\n')}\n`
+      : '';
     return `[역할]
 당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 2022 개정 교육과정 중학교 과학 수준에서 아래 [출제 설계]에 맞는 새로운 지필평가 문항을 창작하고, 결과를 지정된 JSON 형식 하나로만 출력하세요.
 
@@ -347,8 +446,14 @@
 [이번 평가계획 성취기준 — 반드시 이 목록 안에서만 출제]
 ${standardLines()}
 
+[성취기준별 난이도 · 오개념 지침 — 지정된 성취기준은 이대로]
+${stdGuideLines()}
+※ 난이도를 지정한 성취기준의 문항은 difficulty 필드에도 그 값을 적습니다. 오개념·중점 포인트는 그 성취기준 문항의 발문·보기·소문항(오개념 판별)에 실제로 드러나게 합니다. 지정하지 않은 성취기준은 자동(교과서·평가계획 기본 수준)입니다.${diffBlock}
 [문항 구성 — 정확히 지킬 것]
 ${compositionText()}
+
+[전체 출제 기조 · 추가 요청 — 모든 문항 공통]
+${(state.bp.tone || '').trim() || '(따로 없음)'}
 
 [중복 금지 — 아래 기출·출판사 문항과 상황(소재)·수치·질문 관점이 겹치면 안 됨]
 ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
@@ -408,7 +513,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     const out = $('#promptOut');
     if (out) out.textContent = buildPrompt();
     const meta = $('#promptMeta');
-    if (meta) meta.textContent = `${state.bp.standards.length}개 성취기준 · ${composition().count}문항`;
+    if (meta) meta.textContent = `${state.bp.standards.length}개 성취기준 · ${composition().count}문항${stdNoteCount() ? ` · 난이도·오개념 ${stdNoteCount()}개` : ''}`;
   }
 
   /* ---------------- CTA ---------------- */
@@ -2294,8 +2399,22 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   }
 
   /* ================= 1문항 AI 다듬기 ================= */
+  function itemGuideLines(it) {
+    const code = normalizeCode(it.standard || '');
+    const n = stdNote(code);
+    const s = code ? stdByCode(code) : null;
+    const lines = [];
+    if (code) lines.push(`- 성취기준: [${code}] ${s ? s.text : '(직접 추가한 성취기준)'}`);
+    lines.push(n.diff === '자동'
+      ? '- 지정 난이도: 자동 (교과서·평가계획 기본 수준)'
+      : `- 지정 난이도: ${n.diff} — ${DIFF_GUIDE[n.diff]}`);
+    if (n.memo) lines.push(`- 학생 오개념·중점 포인트: ${n.memo}`);
+    const tone = (state.bp.tone || '').trim();
+    if (tone) lines.push(`- 전체 출제 기조·추가 요청: ${tone}`);
+    return lines.join('\n');
+  }
   function buildItemPrompt(it, req) {
-    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[지킬 것]\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 1~2, 서술·이유 5~6, 긴 계산·복합 풀이 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다(검은 선 한 가지·흰 배경·고딕 라벨·힘 화살표와 단위, 그라데이션·사진 금지, viewBox 포함). 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
+    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트를 문항(발문·보기·소문항)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 1~2, 서술·이유 5~6, 긴 계산·복합 풀이 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다(검은 선 한 가지·흰 배경·고딕 라벨·힘 화살표와 단위, 그라데이션·사진 금지, viewBox 포함). 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
   }
 
   function openRefine(idx) {
@@ -2322,6 +2441,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     if (obj && obj.item) obj = obj.item;
     if (Array.isArray(obj)) obj = obj[0];
     if (!obj || typeof obj !== 'object' || !obj.stem) throw new Error('문항 JSON이 아닙니다.');
+    const givenDifficulty = obj && obj.difficulty ? String(obj.difficulty) : '';
     obj.no = old.no;
     obj.type = old.type;
     const exam = normalizeExam({ meta: state.exam.meta, items: [obj] });
@@ -2329,6 +2449,9 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     it.no = old.no;
     if (!Number(it.points)) it.points = old.points;
     if (!it.standard) it.standard = old.standard;
+    // AI가 난이도를 적지 않았으면 성취기준에 지정한 난이도로 채운다
+    const note = stdNote(it.standard);
+    if (note.diff !== '자동' && (!givenDifficulty || givenDifficulty === '자동')) it.difficulty = note.diff;
     state.exam.items[idx] = it;
     state.openItems['i' + idx] = true;
     renderItemEditor();
@@ -2441,6 +2564,26 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       state.bp.avoid = AVOID_SAMPLE;
       $('#avoidCount').textContent = `${AVOID_SAMPLE.split('\n').length}줄`;
       scheduleSave(); renderPrompt(); toast('힘과 운동 예시를 넣었습니다');
+    });
+
+    const toneEl = $('#toneText');
+    if (toneEl) {
+      toneEl.addEventListener('input', () => {
+        state.bp.tone = toneEl.value;
+        const cnt = $('#toneCount');
+        if (cnt) cnt.textContent = `${toneEl.value.length}자`;
+        renderPrompt(); scheduleSave();
+      });
+    }
+    const toneClear = $('#btnToneClear');
+    if (toneClear) toneClear.addEventListener('click', () => {
+      if (!toneEl) return;
+      toneEl.value = '';
+      state.bp.tone = '';
+      const cnt = $('#toneCount');
+      if (cnt) cnt.textContent = '0자';
+      renderPrompt(); scheduleSave();
+      toneEl.focus();
     });
 
     $('#btnCopyPrompt').addEventListener('click', async () => {
@@ -2581,6 +2724,9 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       state.bp = clone(DEFAULT_BLUEPRINT);
       syncMeta(); renderBlocks(); renderStdChips(); renderStdUnits();
       $('#avoidText').value = ''; $('#avoidCount').textContent = '0줄';
+      if ($('#toneText')) $('#toneText').value = '';
+      if ($('#toneCount')) $('#toneCount').textContent = '0자';
+      renderStdDetails();
       renderPrompt(); updateTotals(); scheduleSave();
     });
 
@@ -2606,6 +2752,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     syncMeta();
     $('#avoidText').value = state.bp.avoid || '';
     $('#avoidCount').textContent = `${(state.bp.avoid || '').split('\n').filter(s => s.trim()).length}줄`;
+    if ($('#toneText')) $('#toneText').value = state.bp.tone || '';
+    if ($('#toneCount')) $('#toneCount').textContent = `${(state.bp.tone || '').length}자`;
     renderBlocks();
     renderStdChips();
     renderStdUnits();
