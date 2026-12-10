@@ -1402,11 +1402,19 @@ ${paraProperties}
     const items = exam.items || [];
     const essay = items.filter(i => i.type === 'essay');
     const choice = items.filter(i => i.type === 'choice');
-    return replaceSpans(tbl, scanLeafParas(tbl).map(q => ({ start: q.start, end: q.end, xml: q.xml })), (x) => {
+    const paras = scanLeafParas(tbl).map(q => ({ start: q.start, end: q.end, xml: q.xml }));
+    const at = paras.findIndex(q => /서답형/.test(fragText(q.xml)));
+    const needChoice = choice.length && at >= 0 && !/객관식|선택형|선다형/.test(fragText(tbl));
+    return replaceSpans(tbl, paras, (x, i) => {
       const t = fragText(x);
+      // 원본에 객관식 줄이 없으면 서답형 줄을 본떠 그 위에 한 줄 넣는다
+      let before = '';
+      if (needChoice && i === at) {
+        before = editText(dropLineSeg(x), [[/서답형/, '객관식'], [/(?<=\(\s*)\d+(?=\s*\)\s*문항)/, choice.length], [/(?<=문항\s*\(\s*)\d+(?=\s*점)/, sumPts(choice)]]);
+      }
       const of = (list) => [[/(?<=\(\s*)\d+(?=\s*\)\s*문항)/, list.length], [/(?<=문항\s*\(\s*)\d+(?=\s*점)/, sumPts(list)]];
       if (/총\s*\(/.test(t)) return editText(x, [[/(?<=총\s*\(\s*)\d+/, items.length], [/\d+(?=\s*점)/, sumPts(items)]]);
-      if (/서답형/.test(t)) return editText(x, of(essay));
+      if (/서답형/.test(t)) return before + editText(x, of(essay));
       if (/객관식|선택형|선다형/.test(t)) return editText(x, of(choice));
       return x;
     });
@@ -1429,12 +1437,13 @@ ${paraProperties}
   }
 
   /* 시험지 꼬리말: 학년 숫자와, 손으로 적어 둔 전체 쪽수(/5)를 자동 쪽수로 */
-  function adjustExamFooter(xml, exam) {
+  function adjustExamFooter(xml, exam, A) {
     const m = exam.meta || {};
     const total = '<hp:t>/</hp:t><hp:ctrl><hp:autoNum num="1" numType="TOTAL_PAGE"><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar="" supscript="0"/></hp:autoNum></hp:ctrl>';
     return String(xml).replace(/<hp:footer\b[\s\S]*?<\/hp:footer>/g, (f) => f
       .replace(/<hp:t>\d(?=학년)/, `<hp:t>${esc(m.footerGrade || m.grade)}`)
-      .replace(/<hp:t>\/\d+<\/hp:t>/, total));
+      .replace(/<hp:t>\/\d+<\/hp:t>/, total)
+      .split(A.schoolFromFooter || '\u0000').join(m.school ? esc(m.school) : (A.schoolFromFooter || '')));
   }
 
   /* 원본의 문항 문단에서 글자·문단 모양을 그대로 가져온다 */
@@ -1499,7 +1508,13 @@ ${paraProperties}
 
   /* 답안지·채점기준표: '문항번호' 머리행이 있는 본표를 찾아 행만 갈아끼운다. 못 찾으면 null */
   function fillSchoolForm(sectionXml, exam, kind) {
-    const essays = (exam.items || []).filter(i => i.type === 'essay' && (i.parts || []).length);
+    // 답안지는 서답형만(객관식은 OMR). 채점기준표에는 객관식 정답도 함께 적는다
+    const essays = (exam.items || []).map(i => {
+      if (i.type === 'essay') return i;
+      if (kind !== 'rubric' || i.type !== 'choice') return null;
+      const mark = '①②③④⑤'.charAt(Number(i.answer) - 1);
+      return { no: i.no, points: i.points, parts: [{ label: String(i.no), points: i.points, answer: `${mark} ${(i.choices || [])[Number(i.answer) - 1] || ''}`, rubric: `정답 ${fmtPts(i.points)}점, 그 밖의 답 0점` }] };
+    }).filter(i => i && (i.parts || []).length);
     if (!essays.length) return null;
     const tables = outerEls(sectionXml, 'tbl');
     const main = tables.find(t => {
@@ -1584,7 +1599,13 @@ ${paraProperties}
     const MARK = '<!--MAIN-->';
     const around = sectionXml.slice(0, main.start) + MARK + sectionXml.slice(main.end);
     const head = around.indexOf('>', around.indexOf('<hs:sec')) + 1;
-    const adjusted = around.slice(0, head) + adjust(around.slice(head));
+    let adjusted = around.slice(0, head) + adjust(around.slice(head));
+    // 꼬리말에 띄어 쓴 학교 이름(○ ○ 중 학 교)
+    const school = String(m.school || '').replace(/\s/g, '');
+    if (school) {
+      adjusted = adjusted.replace(/<hp:footer\b[\s\S]*?<\/hp:footer>/g, (f) => /^[가-힣]+학교$/.test(fragText(f).replace(/\s/g, ''))
+        ? editText(f, [[/[가-힣](?:\s*[가-힣])*\s*학\s*교/, school.split('').join('  ')]]) : f);
+    }
     return dropLineSeg(adjusted.replace(MARK, () => newMain));
   }
 
@@ -1655,7 +1676,7 @@ ${paraProperties}
         continue;
       }
       if (isExam && RE_TBL.test(x) && (RE_HEAD_TBL.test(txt) || RE_POINTS_TBL.test(txt)) && !(seenHead && seenPoints)) {
-        blocks.push(adjustExamFooter(adjustTables(x, exam, A), exam));
+        blocks.push(adjustExamFooter(adjustTables(x, exam, A), exam, A));
         seenHead = seenHead || RE_HEAD_TBL.test(txt);
         seenPoints = seenPoints || RE_POINTS_TBL.test(txt);
         continue;
