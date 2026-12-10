@@ -22,23 +22,20 @@
   const WRITE_RE = /풀이|과정|서술|설명|까닭|이유|논하|비교|방법|계산|구하|증명|예상/;
   const SHORT_RE = /^(힘|방향|세기|크기|값|수|개수|이름|기호|단위|번호|온도|질량|무게|속력|거리|시간|전압|전류|저항|밀도|부피|농도)\s*(\(|:|$)/;
 
-  /* blankLines 자동 계산: 단답 1~2 · 서술/이유 5~6 · 계산·복합 8~10 */
+  /* blankLines 자동 계산 — 단답 2 · 이유·풀이과정 5 · 복잡한 계산 최대 10 */
   SEM.autoBlankLines = function (part) {
     const q = String((part && part.question) || '');
     const a = String((part && part.answer) || '');
     const blanks = SEM.blanksOf(part);
-    const hasWrite = blanks.some(b => WRITE_RE.test(b));
-    if (/풀이|계산|구하|구하여|얼마인지|몇\s*(N|J|W|V|A|Ω|℃|배|m\/s)/.test(q) || blanks.some(b => /풀이/.test(b))) {
-      return a.length > 40 || q.length > 110 ? 10 : 8;
-    }
-    if (/서술|설명|까닭|이유|논하|비교|왜|어떻게\s*되는지/.test(q) || blanks.some(b => /서술|설명|까닭|이유|논/.test(b))) {
-      return a.length > 60 ? 6 : 5;
-    }
-    if (hasWrite) return 5;
-    if (a.length >= 25 || q.length > 70) return 4;
-    if (a.length <= 8) return 1;
-    if (blanks.length === 1 && SHORT_RE.test(blanks[0])) return 2;
-    return 2;
+    const hay = q + ' ' + blanks.join(' ');
+    const isCalc = /풀이|계산|과정|구하|구하여|얼마인지|몇\s*(N|J|W|V|A|Ω|℃|배|m\/s)|식/.test(hay);
+    const isReason = /서술|설명|까닭|이유|논하|비교|왜|어떻게\s*되는지/.test(hay);
+    // 계산 과정이 많거나 답이 긴 문항은 최대 10줄
+    const complex = a.length > 40 || q.length > 100 || blanks.filter(b => WRITE_RE.test(b)).length > 1;
+    if (isCalc) return complex ? 10 : 5;
+    if (isReason) return complex ? 8 : 5;
+    if (blanks.some(b => WRITE_RE.test(b))) return 5;
+    return 2;   // 단답(값·방향·이름·기호)은 2줄
   };
 
   SEM.blankLinesOf = function (part) {

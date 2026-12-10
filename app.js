@@ -466,14 +466,17 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 4-1. 답안칸(blanks)은 발문이 요구하는 모든 항목을 넣습니다. '풀이과정' 하나로 뭉개지 마세요.
    · 예: '힘의 크기와 방향을 구하고 풀이과정을 쓰시오' → ["힘 (N)", "방향", "풀이과정"]
    · 단답 항목은 '크기 (N)', '방향', '까닭', '관계'처럼 학생이 무엇을 쓸지 알 수 있는 이름으로 씁니다.
-4-2. 소문항마다 blankLines(답안지에 인쇄할 필기 줄 수, 1~10)를 정합니다 — 단답 1~2, 서술·이유 5~6, 긴 계산·복합 풀이 8~10.
+4-2. 소문항마다 blankLines(답안지·시험지에 인쇄할 필기 줄 수, 1~10)를 정합니다 — 단답 2줄, 이유·까닭·설명을 적는 문항 5줄, 풀이과정·계산이 복잡한 문항은 8~10줄.
 4-3. 소문항마다 acceptedAnswers(인정할 수 있는 다른 표기·표현의 정답 예시)와 deductionRules(단위 누락·부분 점수 등 감점과 오답 기준)를 넣습니다.
 5. 객관식: 보기는 정확히 5개, 정답은 1~5의 숫자(1=①)로 표시하고, 매력적인 오답과 오답풀이(explanation, wrongNote)를 넣습니다. 정답 번호가 ①~⑤에 고르게 퍼지도록 배치합니다.
 6. 그림: 필요한 경우 diagram에 수능·고1 모평 스타일의 흑백 선화 SVG를 넣습니다.
-   · 통일된 검은 선(굵기 1.6~2.2) 하나와 흰 배경만 씁니다. 회색·색상·그라데이션·사진·그림자·이모지 금지.
-   · 라벨은 고딕(맑은 고딕/Noto Sans) 계열, 글자 크기 10~13, 한국어로 씁니다. 힘은 화살표로 표시하고 '힘 이름 + 크기 + 단위'(예: 마찰력 20 N)를 함께 적습니다.
-   · 용수철저울·비커·빗면·회로처럼 실험 기구는 실제 모양을 단순화해 그리고, 눈금·단위·기호를 빠뜨리지 않습니다.
-   · viewBox를 반드시 넣고(예: viewBox="0 0 380 200"), 배경은 흰 사각형으로 채웁니다. 불필요한 장식·테두리·제목은 넣지 않습니다.
+   · 색은 먹색 #111111과 흰색 #FFFFFF만 씁니다. currentColor·var(--…)·CSS 변수·부모 색 상속은 절대 쓰지 마세요(그림을 파일로 떼어 내면 선이 사라져 그림이 통째로 비어 나갑니다). 회색·색상·그라데이션·사진·그림자·이모지 금지.
+   · stroke·fill 값은 요소마다 직접 적습니다. 선만 그리는 도형은 fill="none", 면을 채우는 도형은 fill="#FFFFFF" stroke="#111111"로 씁니다.
+   · viewBox를 반드시 넣고(예: viewBox="0 0 380 200"), 그림 내용은 viewBox 가장자리에서 사방 15px 이상 안쪽에 그립니다(잘림 방지). 배경은 흰 사각형으로 채웁니다.
+   · 라벨은 고딕(맑은 고딕/Noto Sans) 계열 10~13, 한국어로 씁니다. 글자끼리, 글자와 도형·선은 최소 8px 이상 떨어뜨려 겹치지 않게 하고, 화살표 끝·교점 위에는 글자를 두지 않습니다.
+   · 힘은 물체에 닿는 작용점에서 화살표로 표시하고 '힘 이름 + 크기 + 단위'(예: 마찰력 20 N)를 함께 적으며, 화살표 방향은 물체가 실제로 밀리거나 당겨지는 방향과 맞춥니다.
+   · 과학적으로 틀리면 안 됩니다: 전기 회로는 전지·전구·도선이 끊김 없이 닫힌 고리(폐곡선)로 이어지고 +극·-극과 전류 방향이 맞아야 합니다. 빛은 직진하고 거울에서는 입사각과 반사각이 같게 그립니다. 용수철저울·비커·빗면·도르래는 실제 모양을 단순화해 그리고 눈금·단위·기호를 빠뜨리지 않습니다.
+   · 그림 속 수치·단위는 발문·보기와 어긋나면 안 됩니다.
    · 그림이 필요 없으면 diagram을 null로 둡니다.
 7. 과학적 정확성: 단위(N, kg, m, cm, N/kg 등)와 계산을 검산하고, 질량과 무게를 구분합니다. 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다(LaTeX $...$ 금지).
 8. 표가 필요하면 item.table에 {"header":["열1","열2"],"rows":[["값","값"]]} 형식으로 넣습니다.
@@ -869,13 +872,23 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 
     /* 8. 그림(SVG) */
     let figBad = 0;
+    const FIG_TEXT = {
+      currentColor: 'currentColor 색을 썼습니다 — 한글 파일에서 선이 사라집니다. #111111로 바꾸세요.',
+      cssvar: 'CSS 변수(var(--…)) 색을 썼습니다 — 한글 파일에서 선이 사라집니다. #111111로 바꾸세요.',
+      textOverlap: '그림의 글자 라벨이 서로 겹칩니다. 라벨 위치·크기를 조정하세요.',
+      outside: '그림 일부가 viewBox 밖으로 나가 잘립니다. viewBox를 넓히거나 안쪽으로 옮기세요.',
+      empty: '그림에 도형·글자가 하나도 없습니다(빈 그림). diagram을 다시 채우세요.'
+    };
     items.forEach(it => {
       const stem = String(it.stem || '');
       if (it.diagram) {
-        const info = svgInfo(it.diagram);
+        const info = svgInfo(it.diagram, { measure: true });
         if (!info.ok) {
           figBad++;
           issues.push({ level: 'warn', tag: '그림', no: it.no, text: `${it.no}번 그림(SVG)을 그릴 수 없습니다 — ${info.reason}. diagram을 고치거나 클립아트로 바꾸세요.` });
+        } else if (info.issues && info.issues.length) {
+          figBad++;
+          info.issues.forEach(k => issues.push({ level: 'warn', tag: '그림', no: it.no, text: `${it.no}번 ${FIG_TEXT[k] || k}` }));
         }
       } else if (/그림|그래프|자료/.test(stem) && /(다음|위|아래)\s*(그림|그래프|자료)|그림\s*[ⅠⅡⅢⅣⅤ]?\s*[과와]?/.test(stem)) {
         figBad++;
@@ -990,14 +1003,15 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 
   const DROP_TAGS = ['script', 'foreignobject', 'iframe', 'image', 'animate', 'set', 'audio', 'video'];
 
-  function svgInfo(raw) {
+  function svgInfo(raw, opts) {
+    opts = opts || {};
     try {
       const src = extractSvgSource(raw);
-      if (!src) return { ok: false, svg: '', reason: 'diagram이 비어 있습니다' };
-      if (src.length > SVG_MAX) return { ok: false, svg: '', reason: '그림이 너무 큽니다' };
-      if (!/<svg[\s>]/i.test(src)) return { ok: false, svg: '', reason: '<svg> 태그가 없습니다' };
+      if (!src) return { ok: false, svg: '', reason: 'diagram이 비어 있습니다', issues: [] };
+      if (src.length > SVG_MAX) return { ok: false, svg: '', reason: '그림이 너무 큽니다', issues: [] };
+      if (!/<svg[\s>]/i.test(src)) return { ok: false, svg: '', reason: '<svg> 태그가 없습니다', issues: [] };
       const root = parseSvgSource(src);
-      if (!root) return { ok: false, svg: '', reason: 'SVG 문법을 해석하지 못했습니다' };
+      if (!root) return { ok: false, svg: '', reason: 'SVG 문법을 해석하지 못했습니다', issues: [] };
 
       const out = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       Array.from(root.attributes || []).forEach(a => {
@@ -1040,14 +1054,68 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       if (!out.getAttribute('font-family')) {
         out.setAttribute('font-family', "'Malgun Gothic','Noto Sans CJK KR','Apple SD Gothic Neo',sans-serif");
       }
-      return { ok: true, svg: new XMLSerializer().serializeToString(out), reason: '' };
+      const issues = [];
+      if (/currentcolor/i.test(src)) issues.push('currentColor');
+      if (/var\(\s*--/i.test(src)) issues.push('cssvar');
+      if (opts.measure) issues.push(...svgMeasure(out));
+      return { ok: true, svg: new XMLSerializer().serializeToString(out), reason: '', issues };
     } catch (e) {
-      return { ok: false, svg: '', reason: 'SVG 처리 중 오류: ' + (e && e.message ? e.message : e) };
+      return { ok: false, svg: '', reason: 'SVG 처리 중 오류: ' + (e && e.message ? e.message : e), issues: [] };
     }
   }
+
+  /* 그림의 시각적 오류 검수: 글자 겹침 · viewBox 이탈 · 도형 없음 */
+  function svgMeasure(svgEl) {
+    const out = [];
+    const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const ok = vb.length === 4 && vb.every(v => Number.isFinite(v));
+    const holder = document.createElement('div');
+    holder.setAttribute('aria-hidden', 'true');
+    holder.style.cssText = 'position:fixed;left:-30000px;top:0;overflow:hidden;pointer-events:none;'
+      + `width:${ok ? vb[2] : 380}px;height:${ok ? vb[3] : 200}px`;
+    const clone = svgEl.cloneNode(true);
+    holder.appendChild(clone);
+    document.body.appendChild(holder);
+    try {
+      const base = clone.getBoundingClientRect();
+      const kx = ok && base.width ? vb[2] / base.width : 1;
+      const ky = ok && base.height ? vb[3] / base.height : 1;
+      const toUser = (r) => ({
+        x: (ok ? vb[0] : 0) + (r.left - base.left) * kx,
+        y: (ok ? vb[1] : 0) + (r.top - base.top) * ky,
+        w: r.width * kx, h: r.height * ky
+      });
+      const draw = Array.from(clone.querySelectorAll('path,line,rect,circle,ellipse,polygon,polyline,text'));
+      if (!draw.length) out.push('empty');
+      const boxes = [];
+      draw.forEach(el => {
+        const g = el.getBoundingClientRect();
+        const b = toUser(g);
+        if (!b.w && !b.h) return;
+        if (ok) {
+          const x2 = vb[0] + vb[2], y2 = vb[1] + vb[3];
+          if (b.x < vb[0] - 3 || b.y < vb[1] - 3 || b.x + b.w > x2 + 3 || b.y + b.h > y2 + 3) out.push('outside');
+        }
+        if (el.tagName.toLowerCase() === 'text') boxes.push(b);
+      });
+      // 글자 라벨끼리 겹치는지 (작은 쪽 면적의 25% 이상 겹칠 때)
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], b = boxes[j];
+          const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          if (w <= 0 || h <= 0) continue;
+          const small = Math.min(a.w * a.h, b.w * b.h) || 1;
+          if ((w * h) / small >= 0.25) out.push('textOverlap');
+        }
+      }
+    } catch (e) { /* 측정 실패는 무시 */ }
+    document.body.removeChild(holder);
+    return Array.from(new Set(out));
+  }
+
   function sanitizeSvg(svg) { return svgInfo(svg).svg; }
   window.SEMSvg = { sanitize: sanitizeSvg, info: svgInfo };
-
   /* 시험지 머리 표 — 주례여중 원본과 같이 2줄(과목코드 | 제목 / 과목코드값 | 시행일시 | 학교명) */
   function examTitleText(m) {
     const nm = String(m.examName || '');
@@ -1110,8 +1178,10 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     return '';
   }
 
+  let trimMap = {};   // 문항별 답안 줄 수 조정 계수(한 단에 넣기 위해)
   function buildItemFragments(it) {
     const frags = [];
+    const trim = trimMap[it.no] || 1;
     const head = document.createElement('div');
     head.className = 'q-item q-head';
     head.dataset.no = it.no;
@@ -1152,10 +1222,17 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
         tb.appendChild(t);
         frags.push(tb);
       }
-      (it.parts || []).forEach(p => {
+      (it.parts || []).forEach((p, pi) => {
         const f = document.createElement('div');
         f.className = 'q-item q-partblock';
         f.dataset.no = it.no;
+        // 가지문제 사이는 한 칸(한 줄) 띄운다
+        if (pi) {
+          const gap = document.createElement('div');
+          gap.className = 'q-partgap';
+          gap.dataset.no = it.no;
+          f.appendChild(gap);
+        }
         const q = document.createElement('div');
         q.className = 'q-part';
         const pp = partPoints(p, it);
@@ -1170,7 +1247,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
           if (state.blankMode === 'paper') {
             const lines = document.createElement('div');
             lines.className = 'q-lines';
-            for (let i = 0; i < slot.lines; i++) {
+            const nLines = Math.max(1, Math.round(slot.lines * trim));
+            for (let i = 0; i < nLines; i++) {
               const d = document.createElement('span');
               d.className = 'q-line';
               lines.appendChild(d);
@@ -1289,8 +1367,42 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     });
     frags.forEach(el => el.remove());
 
-    const blocks = [];
+    let blocks = [];
     frags.forEach((el, i) => blocks.push({ el, h: measured[i], no: el.dataset.no, keep: el.dataset.keep === '1' }));
+
+    // 한 단보다 큰 문항은 답안 줄 수를 줄여 통째로 들어가게 한다(HWPX와 같은 규칙)
+    const capFull = contentH - headerH - 40;   // 1쪽 머리 표까지 고려한 한 단 높이
+    const byNo = new Map();
+    blocks.forEach(b => { if (b.no != null) byNo.set(b.no, (byNo.get(b.no) || 0) + b.h + 8); });
+    const over = [];
+    byNo.forEach((h, no) => { if (h - 8 > capFull) over.push([no, h - 8]); });
+    if (over.length) {
+      trimMap = {};
+      over.forEach(([no, h]) => { trimMap[no] = Math.max(0.55, (capFull / h) * 0.9); });
+      const rebuild = [];
+      state.exam.items.forEach(it => {
+        if (trimMap[it.no]) buildItemFragments(it).forEach(el => rebuild.push(el));
+      });
+      rebuild.forEach(el => innerL.appendChild(el));
+      const m2 = rebuild.map(el => {
+        const cs2 = getComputedStyle(el);
+        return el.getBoundingClientRect().height + (parseFloat(cs2.marginBottom) || 0);
+      });
+      rebuild.forEach(el => el.remove());
+      const byItem = new Map();
+      rebuild.forEach((el, i) => {
+        if (!byItem.has(el.dataset.no)) byItem.set(el.dataset.no, []);
+        byItem.get(el.dataset.no).push({ el, h: m2[i], no: el.dataset.no, keep: el.dataset.keep === '1' });
+      });
+      const out2 = [];
+      blocks.forEach(b => {
+        if (trimMap[b.no] && byItem.has(b.no)) {
+          if (!b.__done) out2.push(...byItem.get(b.no));
+          blocks.forEach(x => { if (x.no === b.no) x.__done = true; });
+        } else out2.push(b);
+      });
+      blocks = out2;
+    }
     let keyBlocks = [];
     if (state.view === 'teacher') {
       keyBlocks = (state.template ? [] : buildAnswerKeyBlocks());
@@ -1304,21 +1416,30 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       keyBlocks.forEach(b => blocks.push(b));
     }
 
-    // 머리·도식·표는 같은 단에 묶어 흐르게 한다(문항이 단을 넘어 쪼개지지 않도록)
-    const GAP = 8;
-    const groups = [];
-    blocks.forEach(b => {
-      const last = groups[groups.length - 1];
-      const join = b.keep && last && !last.full && !b.full && last.no === b.no &&
-        (last.h + b.h + GAP) <= contentH * 0.62;
-      if (join) { last.els.push(b.el); last.h += b.h + GAP; }
-      else groups.push({ els: [b.el], h: b.h, no: b.no, full: b.full });
-    });
-
     const headGap = headerH + 16;
     const firstCapL = contentH - headGap - pointsH;
     const firstCapR = contentH - headGap;
     const normalCap = contentH - 8;
+
+    // 한 문항의 조각(머리·그림·표·소문항·보기)은 통째로 한 덩어리로 묶어 단을 넘지 않게 한다.
+    // 단, 한 단보다 긴 문항은 어쩔 수 없이 나누어 흘린다(잘라 버리지 않는다).
+    const GAP = 8;
+    const byItem = new Map();
+    blocks.forEach(b => {
+      if (b.no == null || b.full) return;
+      if (!byItem.has(b.no)) byItem.set(b.no, 0);
+      byItem.set(b.no, byItem.get(b.no) + b.h + GAP);
+    });
+    const tallItems = new Set();
+    byItem.forEach((h, no) => { if (h - GAP > normalCap * 0.98) tallItems.add(no); });
+    const groups = [];
+    blocks.forEach(b => {
+      const last = groups[groups.length - 1];
+      const sameItem = last && !b.full && !last.full && b.no != null && last.no != null &&
+        last.no === b.no && !tallItems.has(b.no);
+      if (sameItem) { last.els.push(b.el); last.h += b.h + GAP; }
+      else groups.push({ els: [b.el], h: b.h, no: b.no, full: b.full });
+    });
     const pages = [];
     let cur = { cols: [[], []], full: [] }, col = 0, used = 0, pageIdx = 0;
     const capFor = () => (pageIdx === 0 ? (col === 0 ? firstCapL : firstCapR) : normalCap) - (cur.fullH || 0);
@@ -1335,7 +1456,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
         return;
       }
       const h = b.h + GAP;
-      if (used > 0 && used + h > capFor()) {
+      if (used + h > capFor() && (used > 0 || (pageIdx === 0 && col === 0 && h <= normalCap))) {
         col++; used = 0;
         if (col > 1) flush();
       }
@@ -1764,11 +1885,13 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     try {
       const blob = await buildDocBlob(kind);
       download(blob, fileName('hwpx', kind));
-      st.className = 'hw-status';
-      st.textContent = tpl
+      const warns = Array.isArray(blob.warnings) ? blob.warnings : [];
+      st.className = warns.length ? 'hw-status is-warn' : 'hw-status';
+      st.textContent = (tpl
         ? `학교 양식 ‘${tpl.name}’ 그대로 내려받았습니다 (${(blob.size / 1024).toFixed(0)} KB).`
-        : `${DOC_LABEL[kind]} .hwpx를 내려받았습니다 (${(blob.size / 1024).toFixed(0)} KB). 한글에서 열어 확인하세요.`;
-      toast(`${DOC_LABEL[kind]} .hwpx 다운로드 완료`);
+        : `${DOC_LABEL[kind]} .hwpx를 내려받았습니다 (${(blob.size / 1024).toFixed(0)} KB). 한글에서 열어 확인하세요.`)
+        + (warns.length ? ` · 확인할 것: ${warns.join(' / ')}` : '');
+      toast(`${DOC_LABEL[kind]} .hwpx 다운로드 완료` + (warns.length ? ` · 확인 ${warns.length}건` : ''));
     } catch (e) {
       st.className = 'hw-status is-error';
       st.textContent = 'HWPX 생성 실패: ' + (e && e.message ? e.message : e);
@@ -2437,7 +2560,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     return lines.join('\n');
   }
   function buildItemPrompt(it, req) {
-    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트를 문항(발문·보기·소문항)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 1~2, 서술·이유 5~6, 긴 계산·복합 풀이 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다(검은 선 한 가지·흰 배경·고딕 라벨·힘 화살표와 단위, 그라데이션·사진 금지, viewBox 포함). 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
+    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트를 문항(발문·보기·소문항)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 2, 이유·설명 5, 복잡한 풀이·계산 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다 — 색은 #111111과 흰 배경만 쓰고 currentColor·var(--…)는 금지, stroke·fill은 요소마다 직접 적고, viewBox 사방 15px 안쪽에 그리고, 글자끼리·글자와 선은 8px 이상 떨어뜨립니다. 회로는 닫힌 고리로, 힘은 작용점에서 방향에 맞게, 빛은 입사각=반사각으로 그립니다. 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
   }
 
   function openRefine(idx) {

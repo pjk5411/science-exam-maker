@@ -207,8 +207,29 @@ ${paraProperties}
   }
 
   /* ---------- SVG → PNG ---------- */
+  /* currentColor·CSS 변수는 그림을 파일로 떼어 낼 때 색을 잃어 투명·흰색이 된다.
+     명시적인 먹색(#111111)으로 바꿔 두면 한/글·미리보기 어디서나 선이 살아난다. */
+  function sanitizeSvgPaint(svg) {
+    return String(svg == null ? '' : svg)
+      .replace(/var\(\s*--[\w-]+\s*(?:,[^)]*)?\)/gi, '#111111')
+      .replace(/currentcolor/gi, '#111111');
+  }
+
+  /* 그림 가장자리에 닿은 선 굵기가 잘리지 않게 viewBox를 조금 넓힌다 */
+  function padViewBox(svg, ratio = 0.02) {
+    const src = String(svg || '');
+    const m = src.match(/viewBox\s*=\s*["']([^"']+)["']/i);
+    if (!m) return src;
+    const p = m[1].trim().split(/[\s,]+/).map(Number);
+    if (p.length < 4 || p.some(v => !Number.isFinite(v))) return src;
+    const pad = Math.max(2, Math.round(Math.max(Math.abs(p[2]), Math.abs(p[3])) * ratio));
+    const box = `${p[0] - pad} ${p[1] - pad} ${p[2] + pad * 2} ${p[3] + pad * 2}`;
+    return src.replace(m[0], `viewBox="${box}"`);
+  }
+
   async function rasterize(svg, targetW) {
-    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const clean = padViewBox(sanitizeSvgPaint(svg));
+    const blob = new Blob([clean], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     try {
       const img = new Image();
@@ -221,10 +242,19 @@ ${paraProperties}
       const ctx = cv.getContext('2d');
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
       ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      // 실제로 먹이 찍혔는지 센다 — 빈 PNG를 문서에 넣어 그림이 사라지는 일을 막는다
+      let ink = -1;
+      try {
+        const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+        ink = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          if (px[i] < 205 || px[i + 1] < 205 || px[i + 2] < 205) ink++;
+        }
+      } catch (e) { ink = -1; }
       const dataUrl = cv.toDataURL('image/png');
       const wUnit = Math.round(Math.min(nw * 75, targetW));
       const hUnit = Math.round(wUnit * nh / nw);
-      return { data: dataUrl.split(',')[1], wUnit, hUnit };
+      return { data: dataUrl.split(',')[1], wUnit, hUnit, ink, blank: ink >= 0 && ink < 12 };
     } finally { URL.revokeObjectURL(url); }
   }
 
@@ -281,8 +311,156 @@ ${paraProperties}
         const per = Math.max(4, Math.floor((w - 700) / ptUnit));
         lines = Math.max(lines, Math.ceil(text.length / per), (text.match(/\n/g) || []).length + 1);
       });
-      return Math.max(minH, lines * Math.round(ptUnit * 1.5) + 500);
+      return Math.max(minH, lines * Math.round(ptUnit * 1.3) + 400);
     });
+  }
+
+  /* =====================================================================
+     문항 높이 추정 · 단/쪽 강제 배치
+     - 한 문항이 단·쪽 경계에서 잘리면 안 된다. 문항마다 (발문 줄 + 그림 + 표 +
+       소문항·답안 줄 + 문항 간격)을 계산해, 지금 단에 남은 자리에 다 들어가지
+       못하면 명시적으로 columnBreak / pageBreak 를 건다.
+     - 글자 폭·줄 높이는 한/글 규칙을 따른다: 한글 1자 = 글자크기(1em),
+       줄 높이 = 글자크기 x 줄간격%.
+     ===================================================================== */
+  const H_ITEM_GAP = 1;   // 문항 사이 1줄
+  const H_PART_GAP = 1;   // 가지문제(소문항) 사이 1칸
+
+  function textEm(s) {
+    let w = 0;
+    for (const ch of String(s == null ? '' : s)) {
+      if (/[\u1100-\u11FF\u2E80-\u9FFF\u3000-\u303F\u3130-\u318F\uAC00-\uD7A3\uFF00-\uFFEF]/.test(ch)) w += 100;
+      else if (ch === ' ' || ch === '\u00a0') w += 34;
+      else w += 52;
+    }
+    return w / 100;   // 한글 글자 수로 환산한 폭
+  }
+  const linesFor = (text, perLine) => Math.max(1, Math.ceil(textEm(text) / Math.max(4, perLine)));
+
+  function geomOf(colW, fontH, ls, blankLs) {
+    const fh = fontH || 1000;
+    return {
+      colW, fontH: fh,
+      // 한 줄에 들어가는 한글 글자 수 — 한글 한 자 0.92em, 들여쓰기·여백 빼고
+      perLine: Math.max(6, Math.floor((colW - 400) / (fh * 0.92))),
+      lineH: fh * (ls || 150) / 100,
+      blankH: fh * (blankLs || 180) / 100,
+      paraAdd: 60
+    };
+  }
+
+  /* 한 문항을 조각(머리·가지문제)별 높이와 합계로 어림한다 — 단을 넘길 때 어느 가지문제부터
+     새 단으로 보낼지 정하는 데도 쓴다. */
+  function itemLayout(it, g, o = {}) {
+    const per = g.perLine;
+    const head = it.type === 'choice' ? `${it.no}. ` : `[서답형${it.no}] `;
+    let lead = linesFor(head + (it.stem || '') + ' [총15점]', per) * g.lineH + g.paraAdd;
+    if (o.diagramH) lead += o.diagramH + g.paraAdd + 300;
+    if (it.table && it.table.header && it.table.header.length) {
+      const cols = it.table.header.length;
+      const cellPer = Math.max(4, Math.floor((g.colW - 1400) / cols / g.fontH) - 1);
+      const rowLines = [1];
+      it.table.header.forEach(t => { rowLines[0] = Math.max(rowLines[0], linesFor(t, cellPer)); });
+      (it.table.rows || []).forEach(r => {
+        let n = 1;
+        r.slice(0, cols).forEach(c => { n = Math.max(n, linesFor(c, cellPer)); });
+        rowLines.push(n);
+      });
+      rowLines.forEach(n => { lead += Math.max(1400, n * (g.fontH * 1.4) + 500); });
+      lead += g.paraAdd;
+    }
+    const parts = [];
+    if (it.type === 'choice') {
+      let h = 0;
+      (it.choices || []).forEach(c => { h += linesFor(`① ${c}`, per) * g.lineH; });
+      parts.push(h + g.paraAdd);
+    } else {
+      (it.parts || []).forEach((part, pi) => {
+        const slots = (o.slots && o.slots[pi]) || SEM.slotLines(part);
+        let h = linesFor(`${part.label}. ${part.question} [10점]`, per - 1) * g.lineH + g.paraAdd;
+        slots.forEach(slot => {
+          h += g.lineH + g.paraAdd;                       // • 항목 이름:
+          if (o.blankMode !== 'answer') h += slot.lines * g.blankH;
+        });
+        h += g.lineH * H_PART_GAP;                        // 다음 가지문제와 1칸
+        parts.push(h);
+      });
+    }
+    const tail = g.lineH * H_ITEM_GAP;                    // 다음 문항과 1줄
+    const total = lead + parts.reduce((a, b) => a + b, 0) + tail;
+    /* 추정치는 한/글 실측보다 조금 높게 나온다(0.97 보정) */
+    return { lead: Math.round(lead * 0.97), parts: parts.map(x => Math.round(x * 0.97)), total: Math.round(total * 0.97), tail: Math.round(tail) };
+  }
+
+  const itemHeight = (it, g, o = {}) => itemLayout(it, g, o).total;
+
+  /* 답안칸 줄 수 기본값 (가지문제 순서대로) */
+  const slotPlan = (it) => (it.parts || []).map(part => SEM.slotLines(part).map(s => ({ label: s.label, lines: s.lines })));
+  const scaleSlots = (base, f) => base.map(slots => slots.map(s => ({ label: s.label, lines: Math.max(1, Math.round(s.lines * f)) })));
+
+  /* 한 단에 넣기 위해 답안 줄을 줄여 본다(각 칸 최소 1줄, 전체의 60%까지만) */
+  function fitSlots(it, g, o, cap, base, floor = 0.6) {
+    const orig = itemHeight(it, g, Object.assign({}, o, { slots: base }));
+    for (const f of [0.9, 0.82, 0.75, 0.68, 0.6]) {
+      if (f < floor - 1e-6) break;
+      const slots = scaleSlots(base, f);
+      const h = itemHeight(it, g, Object.assign({}, o, { slots }));
+      if (h <= cap) return { slots, h, trimmed: f < 1 };
+    }
+    return { slots: base, h: orig, trimmed: false };
+  }
+
+  /* 문항 하나를 배치한다.
+     ① 지금 단에 들어가면 그대로 → ② 다음 단·쪽 맨 위에서 들어가면 옮긴다
+     → ③ 답안 줄을 줄여(60%까지) 지금 단에 넣는다 → ④ 그래도 안 되면 그대로 두고 알린다 */
+  function placeItem(it, g, o, planner, warnings) {
+    const base = slotPlan(it);
+    let plan = base;
+    let h = itemHeight(it, g, Object.assign({}, o, { slots: plan }));
+    let brk = null;
+    if (planner.fits(h)) { planner.add(h); return { plan, brk, h }; }
+    // ② 다음 단·쪽으로
+    const start = planner.save();
+    if (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800) {
+      const b = planner.advance();
+      if (planner.fits(h)) { planner.add(h); return { plan, brk: b, h }; }
+    }
+    planner.restore(start);
+    // ③ 답안 줄 줄이기 (지금 단)
+    const fit = fitSlots(it, g, o, planner.capNow(), base);
+    if (fit.h <= planner.capNow()) { planner.add(fit.h); return { plan: fit.slots, brk: null, h: fit.h }; }
+    // ③' 옮긴 자리에서 줄이기
+    if (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800) {
+      const b = planner.advance();
+      const fit2 = fitSlots(it, g, o, planner.capNow(), base);
+      if (fit2.h <= planner.capNow()) { planner.add(fit2.h); return { plan: fit2.slots, brk: b, h: fit2.h }; }
+    }
+    planner.restore(start);
+    // ④ 한 단보다 긴 문항 — 원래 줄 수 그대로 넣고 알린다
+    planner.add(h);
+    if (warnings) warnings.push(`${it.no}번 문항이 한 단보다 길어 단 안에서 나뉩니다.`);
+    return { plan, brk: null, h };
+  }
+
+  /* 지금 단에 들어갈 자리가 있는지 보고, 없으면 다음 단/쪽으로 넘긴다 */
+  function makePlanner(cfg) {
+    let page = 0, col = 0, used = 0;
+    const capAt = (pg, cl) => (pg === 0 ? cfg.firstCaps[cl] : cfg.pageH);
+    return {
+      capNow() { return capAt(page, col) - used; },
+      usedNow() { return used; },
+      nextCap() { return col + 1 < cfg.cols ? capAt(page, col + 1) : cfg.pageH; },
+      fits(h) { return h <= capAt(page, col) - used; },
+      save() { return { page, col, used }; },
+      restore(s) { page = s.page; col = s.col; used = s.used; },
+      /* 한 문항이 남은 자리에 다 들어가지 못하면 다음 단/쪽의 맨 위에서 새로 시작한다 */
+      advance() {
+        if (col + 1 < cfg.cols) { col++; used = 0; return 'column'; }
+        page++; col = 0; used = 0; return 'page';
+      },
+      add(h) { used += h; },
+      get pos() { return { page, col, used }; }
+    };
   }
 
   async function buildSection(exam, opts) {
@@ -312,21 +490,52 @@ ${paraProperties}
     ], { widths: [colW - 1200], rowH: [1200, 4400] }) }], 1));
     if (m.notice) blocks.push(p([{ t: m.notice, charPr: 3 }], 2));
 
-    // 3) 문항 — 문항 안의 문단들은 단/쪽을 넘어 쪼개지지 않게 keepWithNext로 묶는다
+    // 3) 문항 — 한 문항이 단·쪽 경계에서 잘리지 않게 문 항별로 높이를 재고 강제로 나눈다
     const KEEP = { 0: 11, 3: 12, 7: 13, 4: 14, 1: 15, 16: 18 };
     const withKeep = (xml) => xml.replace(/paraPrIDRef="(\d+)"/g, (m, id) => `paraPrIDRef="${KEEP[id] ?? id}"`);
+    const g = geomOf(colW, 1000, 150, 180);
+    const headBlockH = 9100;                  // 머리 표(2줄) + 위 여백
+    const pointsH = 6100;                     // 문항배점 상자
+    const noticeH = m.notice ? 3400 : 400;
+    /* 본문이 들어가는 높이 — 머리말·꼬리말 여백까지 빼고 보수적으로 잡는다(뷰어 차이 대비) */
+    const safeH = PAGE_H - (MT + MH) - (MB + MF);
+    const planner = makePlanner({
+      pageH: safeH, cols: 2,
+      firstCaps: [safeH - headBlockH - pointsH - noticeH, safeH - headBlockH]
+    });
+    const warnings = [];
     for (const it of items) {
       const itemXml = [];
+      // 그림 먼저 → 높이 계산에 반영
+      let img = null, diagramH = 0;
+      if (it.diagram) {
+        try {
+          const r = await rasterize(it.diagram, colW - 1500);
+          if (r && !r.blank) {
+            img = r; img.name = `image${images.length + 1}`; images.push(img); diagramH = img.hUnit;
+          } else {
+            warnings.push(`${it.no}번 그림이 빈 이미지로 나와 넣지 않았습니다(선 색·도형을 확인하세요).`);
+            img = null;
+          }
+        } catch (e) {
+          warnings.push(`${it.no}번 그림을 PNG로 바꾸지 못했습니다.`);
+          img = null;
+        }
+      }
+      const base = slotPlan(it);
+      const placed = placeItem(it, g, { diagramH, blankMode: opts.blankMode }, planner, warnings);
+      const plan = placed.plan;
+      if (JSON.stringify(plan) !== JSON.stringify(base)) warnings.push(`${it.no}번 문항을 한 단에 넣으려고 시험지 답안 줄을 줄였습니다(서답형 답안지에는 원래 줄 수대로 인쇄됩니다).`);
+      let brk = placed.brk;
+      const firstOpt = {};
+      if (brk === 'column') firstOpt.columnBreak = true;
+      if (brk === 'page') firstOpt.pageBreak = true;
+
       const headRuns = [{ t: it.type === 'choice' ? `${it.no}. ` : `[서답형${it.no}] `, charPr: 1 }];
       headRuns.push({ t: keepUnit(it.stem || ''), charPr: 0 });
       headRuns.push({ t: it.type === 'choice' ? ` [${fmtPts(it.points)}점]` : ` [총${fmtPts(it.points)}점]`, charPr: 3 });
-      itemXml.push(p(headRuns, 0));
-      if (it.diagram) {
-        const img = await rasterize(it.diagram, colW - 1500);
-        img.name = `image${images.length + 1}`;
-        images.push(img);
-        itemXml.push(p([{ pic: pic(img, img.wUnit, img.hUnit) }], 1));
-      }
+      itemXml.push(p(headRuns, 0, firstOpt));
+      if (img) itemXml.push(p([{ pic: pic(img, img.wUnit, img.hUnit) }], 1));
       if (it.table) {
         const heads = it.table.header || [];
         const rowsData = (it.table.rows || []).map(r => {
@@ -348,11 +557,13 @@ ${paraProperties}
         });
         if (runs.length) itemXml.push(p(runs, 4));
       } else {
-        (it.parts || []).forEach(part => {
+        (it.parts || []).forEach((part, pi) => {
           const runs = [{ t: `${part.label}. ${keepUnit(part.question)}`, charPr: 5 }];
           if (part.points != null && part.points !== '') runs.push({ t: ` [${fmtPts(part.points)}점]`, charPr: 3 });
+          // 가지문제 사이는 한 줄(1칸) 띄운다
+          if (pi) itemXml.push(p([{ t: ' ', charPr: 5 }], 2));
           itemXml.push(p(runs, 3));
-          const slots = SEM.slotLines(part);
+          const slots = (plan && plan[pi]) || SEM.slotLines(part);
           slots.forEach(slot => {
             itemXml.push(p([{ t: `• ${slot.label}:`, charPr: 5 }], 7));
             if (opts.blankMode !== 'answer') {
@@ -394,7 +605,7 @@ ${paraProperties}
       });
     }
 
-    return { xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${blocks.join('')}</hs:sec>`, images };
+    return { xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${blocks.join('')}</hs:sec>`, images, warnings };
   }
 
   /* =====================================================================
@@ -458,6 +669,22 @@ ${paraProperties}
     const rest = src.replace(/<hp:tbl[\s\S]*?<\/hp:tbl>/g, '');
     const paras = (rest.match(/<hp:p\s/g) || []).length;
     return h + paras * 1600;
+  }
+
+  /* 한글 원본 문단/표 하나가 차지하는 높이 어림 (표는 원본이 적어 둔 높이를 믿는다) */
+  function estBlockHeight(xml) {
+    const src = String(xml || '');
+    let h = 0;
+    let tables = 0;
+    let rest = src.replace(/<hp:footer\b[\s\S]*?<\/hp:footer>/g, '').replace(/<hp:header\b[\s\S]*?<\/hp:header>/g, '');
+    rest = rest.replace(/<hp:tbl\b[\s\S]*?<\/hp:tbl>/g, (m) => {
+      tables++;
+      const sz = m.match(/<hp:sz [^>]*height="(\d+)"/);
+      h += (sz ? Number(sz[1]) : 0) + 300;
+      return '';
+    });
+    const paras = (rest.match(/<hp:p\s/g) || []).length;
+    return h + Math.max(0, paras - tables) * 1600;   // 표만 들어 있는 문단은 줄로 치지 않는다
   }
 
   function answerSheetBlocks(exam, ids, LH) {
@@ -618,7 +845,7 @@ ${paraProperties}
         }
         // 글자처럼 놓인 표는 쪽에서 잘리지 않고 넘치므로, 높으면 머리행을 반복해 나눈다
         const rowH = autoRowH(rows, widths);
-        const budget = (ids.pageH || 60000) - 14000;
+        const budget = (ids.pageH || 60000) - 19000;
         let from = 1;
         while (from < rows.length) {
           let to = from, used = rowH[0];
@@ -1192,33 +1419,103 @@ ${paraProperties}
   async function buildItemParas(exam, ids, ctx, opts = {}) {
     const out = [];
     const colW = ids.colW;
+    const keepMap = ctx.keepMap || {};
+    const keepXml = (xml) => String(xml).replace(/^(<hp:p\b[^>]*?paraPrIDRef=")(\d+)(")/, (m, a, id, b) => a + (keepMap[id] != null ? keepMap[id] : id) + b);
+    const geo = ctx.geo || geomOf(colW, ids.bodyH || 1000, ids.bodyLs || 150, ids.bodyLs || 150);
+    const planner = ctx.planner || null;
+    const warnings = ctx.warnings || (ctx.warnings = []);
+
     for (const it of exam.items || []) {
+      // 그림을 먼저 만들어 높이 계산에 넣는다
+      let img = null, diagramH = 0;
+      if (it.diagram) {
+        try {
+          const r = await rasterize(it.diagram, colW - 1500);
+          if (r && !r.blank && r.data) {
+            r.name = ctx.imageName();
+            ctx.images.push(r); img = r; diagramH = r.hUnit;
+          } else {
+            warnings.push(`${it.no}번 그림이 빈 이미지로 나와 넣지 않았습니다(선 색·도형을 확인하세요).`);
+          }
+        } catch (e) {
+          warnings.push(`${it.no}번 그림을 PNG로 바꾸지 못했습니다.`);
+        }
+      }
+
+      const base = slotPlan(it);
+      let plan = base;
+      const fill = { diagramH, blankMode: opts.blankMode };
+      let lay = itemLayout(it, geo, Object.assign({}, fill, { slots: plan }));
+      let brk = null;
+      let splitAt = null;
+
+      if (planner) {
+        const start = planner.save();
+        let placedWhole = false;
+        if (planner.fits(lay.total)) {
+          planner.add(lay.total); placedWhole = true;
+        } else if (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800) {
+          // 다음 단·쪽 맨 위에서 통째로 들어가면 옮긴다
+          const b = planner.advance();
+          if (planner.fits(lay.total)) { brk = b; planner.add(lay.total); placedWhole = true; }
+        }
+        if (!placedWhole) {
+          planner.restore(start);
+          // 답안 줄을 줄여 지금 단에
+          const fit = fitSlots(it, geo, fill, planner.capNow(), base);
+          if (fit.h <= planner.capNow()) { plan = fit.slots; lay = itemLayout(it, geo, Object.assign({}, fill, { slots: plan })); planner.add(lay.total); placedWhole = true; }
+        }
+        if (!placedWhole && (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800)) {
+          planner.restore(start);
+          const b = planner.advance();
+          const fit = fitSlots(it, geo, fill, planner.capNow(), base);
+          if (fit.h <= planner.capNow()) { plan = fit.slots; lay = itemLayout(it, geo, Object.assign({}, fill, { slots: plan })); brk = b; planner.add(lay.total); placedWhole = true; }
+        }
+        if (!placedWhole) {
+          // 한 단보다 긴 문항 — 가지문제 경계에서만 단을 넘긴다(문장이 잘리지 않게)
+          planner.restore(start);
+          lay = itemLayout(it, geo, Object.assign({}, fill, { slots: base }));
+          plan = base;
+          splitAt = {};
+          const heights = [lay.lead].concat(lay.parts);
+          heights.forEach((h, i) => {
+            if (!planner.fits(h) && planner.usedNow() > 0) {
+              const b = planner.advance();
+              splitAt[i] = b || 'column';
+            }
+            planner.add(h);
+          });
+          warnings.push(`${it.no}번 문항은 한 단보다 길어 가지문제 경계에서 단을 넘겼습니다.`);
+        }
+      }
+
+      const brkOpt = (kind) => (kind === 'page' ? { pageBreak: true, styleId: ids.styleId } : { columnBreak: true, styleId: ids.styleId });
+      const firstOpt = brk ? brkOpt(brk) : { styleId: ids.styleId };
+      const splitOpt = (idx) => (splitAt && splitAt[idx] ? brkOpt(splitAt[idx]) : null);
+
+      if (JSON.stringify(plan) !== JSON.stringify(base)) warnings.push(`${it.no}번 문항을 한 단에 넣으려고 시험지 답안 줄을 줄였습니다(서답형 답안지에는 원래 줄 수대로 인쇄됩니다).`);
+      const chunks = [];   // 각 조각 = 첫 문단에 단/쪽 나눔을 달 수 있는 단위
       const headRuns = [
         { t: it.type === 'choice' ? `${it.no}. ` : `[서답형${it.no}] `, charPr: ids.boldChar },
         { t: keepUnit(it.stem || ''), charPr: ids.bodyChar },
         { t: it.type === 'choice' ? ` [${fmtPts(it.points)}점]` : ` [총${fmtPts(it.points)}점]`, charPr: ids.smallChar }
       ];
-      out.push(p(headRuns, ids.bodyPara, { styleId: ids.styleId }));
-      if (it.diagram) {
-        const img = await rasterize(it.diagram, colW - 1500);
-        if (img && img.data) {
-          img.name = ctx.imageName();
-          ctx.images.push(img);
-          out.push(p([{ pic: pic(img, img.wUnit, img.hUnit) }], ids.centerPara, { styleId: ids.styleId }));
-        }
-      }
+      const lead = [p(headRuns, ids.bodyPara, firstOpt)];
+      if (img) lead.push(p([{ pic: pic(img, img.wUnit, img.hUnit) }], ids.centerPara, { styleId: ids.styleId }));
       if (it.table && it.table.header && it.table.header.length) {
         const heads = it.table.header;
         const rowsData = (it.table.rows || []).map(r => {
-          const o = r.slice(0, heads.length);
-          while (o.length < heads.length) o.push('');
-          return o;
+          const o2 = r.slice(0, heads.length);
+          while (o2.length < heads.length) o2.push('');
+          return o2;
         });
         const widths = Array(heads.length).fill(Math.floor((colW - 1400) / heads.length));
         const rows = [heads.map(h => ({ text: h, charPr: ids.smallChar, paraPr: ids.centerPara, fill: ids.headerFill }))]
           .concat(rowsData.map(r => r.map(c => ({ text: keepUnit(c), charPr: ids.smallChar, paraPr: ids.centerPara }))));
-        out.push(p([{ tbl: table(rows, { widths, rowH: rows.map(() => 1400), tableBF: ids.tableBF, cellBF: ids.cellBF }) }], ids.centerPara, { styleId: ids.styleId }));
+        lead.push(p([{ tbl: table(rows, { widths, rowH: rows.map(() => 1400), tableBF: ids.tableBF, cellBF: ids.cellBF }) }], ids.centerPara, { styleId: ids.styleId }));
       }
+      chunks.push(lead);
+
       if (it.type === 'choice') {
         const marks = ['①', '②', '③', '④', '⑤'];
         const runs = [];
@@ -1226,21 +1523,30 @@ ${paraProperties}
           if (i) runs.push({ br: true, charPr: ids.bodyChar });
           runs.push({ t: `${marks[i] || ''} ${keepUnit(c)}`, charPr: ids.bodyChar });
         });
-        if (runs.length) out.push(p(runs, ids.choicePara, { styleId: ids.styleId }));
+        if (runs.length) chunks.push([p(runs, ids.choicePara, splitOpt(1) || { styleId: ids.styleId })]);
       } else {
-        (it.parts || []).forEach(part => {
+        (it.parts || []).forEach((part, pi) => {
+          const o2 = splitOpt(pi + 1);
+          const xs = [];
           const runs = [{ t: `${part.label}. ${keepUnit(part.question)}`, charPr: ids.bodyChar }];
           if (part.points != null && part.points !== '') runs.push({ t: ` [${fmtPts(part.points)}점]`, charPr: ids.smallChar });
-          out.push(p(runs, ids.partPara, { styleId: ids.styleId }));
-          SEM.slotLines(part).forEach(slot => {
-            out.push(p([{ t: `• ${slot.label}:`, charPr: ids.bodyChar }], ids.partPara, { styleId: ids.styleId }));
+          if (pi) xs.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, o2 || { styleId: ids.styleId }));
+          xs.push(p(runs, ids.partPara, (pi ? null : o2) || { styleId: ids.styleId }));
+          const slots = (plan && plan[pi]) || SEM.slotLines(part);
+          slots.forEach(slot => {
+            xs.push(p([{ t: `• ${slot.label}:`, charPr: ids.bodyChar }], ids.partPara, { styleId: ids.styleId }));
             if (opts.blankMode !== 'answer') {
               const lp = ids.linePara || ids.partPara;
-              for (let k = 0; k < slot.lines; k++) out.push(p([{ t: ' ', charPr: ids.smallChar }], lp, { styleId: ids.styleId }));
+              for (let k = 0; k < slot.lines; k++) xs.push(p([{ t: ' ', charPr: ids.smallChar }], lp, { styleId: ids.styleId }));
             }
           });
+          chunks.push(xs);
         });
       }
+
+      const flat = [];
+      chunks.forEach(xs => xs.forEach((x, i) => flat.push(i < xs.length - 1 || xs !== chunks[chunks.length - 1] ? keepXml(x) : x)));
+      flat.forEach(x => out.push(x));
       out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
     }
     return out;
@@ -1307,6 +1613,33 @@ ${paraProperties}
     h = h.replace(/<\/hh:paraProperties>/, pp + tight + '</hh:paraProperties>');
     h = h.replace(/<hh:paraProperties itemCnt="\d+">/, `<hh:paraProperties itemCnt="${Number(ppTag[1]) + 2}">`);
     return { ok: true, header: h, linePara: String(ppId), tightPara: String(ppId + 1), lineBF: String(bfId), boxBF: String(bfId2) };
+  }
+
+  /* 학교 양식 header.xml의 문단 서식을 그대로 복제해 ‘다음 문단과 함께(keepWithNext)’를
+     켠 변형을 만든다. 원본 서식은 한 글자도 바꾸지 않고 id만 새로 발급한다. */
+  function addKeepParas(headerText, paraIds) {
+    const src = String(headerText || '');
+    const tag = src.match(/<hh:paraProperties itemCnt="(\d+)">/);
+    if (!tag) return { ok: false, header: src, map: {} };
+    let max = -1;
+    src.replace(/<hh:paraPr id="(\d+)"/g, (m, n) => { max = Math.max(max, Number(n)); return m; });
+    const map = {};
+    const clones = [];
+    Array.from(new Set(paraIds.filter(x => x != null && x !== ''))).forEach(id => {
+      const m = src.match(new RegExp(`<hh:paraPr id="${id}"[\\s\\S]*?</hh:paraPr>`));
+      if (!m) return;
+      max += 1;
+      let x = m[0].replace(`<hh:paraPr id="${id}"`, `<hh:paraPr id="${max}"`);
+      x = /keepWithNext="\d+"/.test(x)
+        ? x.replace(/keepWithNext="\d+"/, 'keepWithNext="1"')
+        : x.replace(/<hh:breakSetting/, '<hh:breakSetting keepWithNext="1"');
+      clones.push(x);
+      map[String(id)] = String(max);
+    });
+    if (!clones.length) return { ok: false, header: src, map: {} };
+    let h = src.replace(/<\/hh:paraProperties>/, clones.join('') + '</hh:paraProperties>');
+    h = h.replace(tag[0], `<hh:paraProperties itemCnt="${Number(tag[1]) + clones.length}">`);
+    return { ok: true, header: h, map };
   }
 
   /* =====================================================================
@@ -1632,6 +1965,7 @@ ${paraProperties}
 
     const ctx = {
       images: [],
+      warnings: [],
       imageName: () => {
         let n = ctx.images.length + 1;
         while (Object.prototype.hasOwnProperty.call(zip.files, `BinData/exam_img${n}.png`)) n += 1000;
@@ -1662,6 +1996,9 @@ ${paraProperties}
       ids.smallChar = ids.bodyChar;
       const solid = addSolidBorder(headerOut);
       if (solid) { headerOut = solid.header; ids.tableBF = ids.cellBF = ids.headerFill = solid.id; }
+      // 시험지에도 답을 쓸 수 있게 빈 줄 서식(밑줄)을 붙인다 — 원본 서식은 그대로 둠
+      const aug = addLineStyle(headerOut);
+      if (aug.ok) { headerOut = aug.header; ids.linePara = aug.linePara; ids.lineBF = aug.lineBF; ids.boxBF = aug.boxBF; }
     }
 
     const blocks = [];
@@ -1720,6 +2057,29 @@ ${paraProperties}
     if (!seenHead) blocks.push(generatedHeadTableXml(exam, ids));
     if (isExam) {
       if (!seenPoints) blocks.push(generatedPointsXml(exam, ids));
+      // 글자 크기·줄간격을 원본 서식에서 읽어 문항 높이 계산에 쓰고, 문항 안 문단은 keepWithNext로 묶는다
+      const bc = A.H.charPrs.get(ids.bodyChar);
+      const bp = A.H.paraPrs.get(ids.bodyPara);
+      ids.bodyH = bc && bc.height ? bc.height : 1000;
+      ids.bodyLs = bp && bp.lineSpacing ? bp.lineSpacing : 150;
+      ctx.geo = geomOf(ids.colW, ids.bodyH, ids.bodyLs, ids.bodyLs);
+      const kp = addKeepParas(headerOut, [ids.bodyPara, ids.partPara, ids.choicePara, ids.centerPara, ids.linePara]);
+      if (kp.ok) { headerOut = kp.header; ctx.keepMap = kp.map; }
+      // 1쪽 첫 단에 미리 들어간 머리 표·문항배점 표만큼 자리를 빼고 시작한다
+      const contentH = Math.round(A.page.h - (A.margins.t + A.margins.header) - (A.margins.b + A.margins.footer));
+      let fullH = 0, leftH = 0, seenCol = false;
+      blocks.forEach(b => {
+        if (/<hp:colPr\b/.test(b)) { seenCol = true; return; }
+        const h = estBlockHeight(b);
+        if (seenCol) leftH += h; else fullH += h;
+      });
+      const cols = Math.max(1, A.colCount);
+      // 추정한 머리 영역에 여유를 더한다(뷰어·글꼴에 따른 문단 여백 차이)
+      fullH = Math.round(fullH * 1.15) + 2000;
+      leftH = Math.round(leftH * 1.15) + 2000;
+      const firstCaps = [];
+      for (let i = 0; i < cols; i++) firstCaps.push(contentH - fullH - (i === 0 ? leftH : 0));
+      ctx.planner = makePlanner({ pageH: contentH, cols, firstCaps });
       const notice = (exam.meta && exam.meta.notice) || '';
       blocks.push(...await buildItemParas(exam, ids, ctx, opts));
       // 원본 맨 끝의 '확인 사항' 안내는 그대로 붙인다. 정답은 학교 원본처럼 넣지 않는다(채점기준표로 따로 제출)
@@ -1774,7 +2134,9 @@ ${paraProperties}
       outZip.file('Contents/content.hpf', contentHpf);
     }
     outZip.file('Contents/section0.xml', sectionXml);
-    return outZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/hwp+zip' });
+    const blob = await outZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/hwp+zip' });
+    try { blob.warnings = ctx.warnings || []; } catch (e) { /* Blob에 못 붙으면 무시 */ }
+    return blob;
   }
 
   async function packDefault(xml, images) {
@@ -1801,8 +2163,10 @@ ${paraProperties}
 
   window.buildHwpx = async function (exam, opts = {}) {
     pid = 0;
-    const { xml, images } = await buildSection(exam, opts);
-    return packDefault(xml, images);
+    const { xml, images, warnings } = await buildSection(exam, opts);
+    const blob = await packDefault(xml, images);
+    try { blob.warnings = warnings || []; } catch (e) { /* ignore */ }
+    return blob;
   };
 
   /* 결재 4종 문서 — kind: exam | answer | rubric | map
@@ -1811,8 +2175,10 @@ ${paraProperties}
     if (opts.templateBytes && kind !== 'map') return buildFromTemplate(opts.templateBytes, exam, Object.assign({}, opts, { doc: kind }));
     if (kind === 'exam') {
       pid = 0;
-      const { xml, images } = await buildSection(exam, opts);
-      return packDefault(xml, images);
+      const { xml, images, warnings } = await buildSection(exam, opts);
+      const blob = await packDefault(xml, images);
+      try { blob.warnings = warnings || []; } catch (e) { /* ignore */ }
+      return blob;
     }
     const sec = buildDefaultDoc(kind, exam, opts);
     return packDefault(sec.xml, sec.images);
