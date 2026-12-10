@@ -4,7 +4,9 @@
   const NS = 'xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf" xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" xmlns:epub="http://www.idpf.org/2007/ops" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"';
 
   const PAGE_W = 59528, PAGE_H = 84188;
-  const ML = 4535, MR = 4535, MT = 4535, MB = 4252;
+  /* 여백은 한/글 기본값(좌우 30 · 위 20 · 아래 15 · 머리말·꼬리말 15 mm).
+     실제 한/글에서 더 좁은 여백이 반영되지 않아 표가 본문 밖으로 넘쳤으므로 기본값에 맞춘다. */
+  const ML = 8504, MR = 8504, MT = 5668, MB = 4252, MH = 4252, MF = 4252;
   const CONTENT_W = PAGE_W - ML - MR;
   const GAP = 1134;
   const COL_W = Math.floor((CONTENT_W - GAP) / 2);
@@ -24,7 +26,7 @@
       <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
       <hh:leftBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:rightBorder type="SOLID" width="0.12 mm" color="#000000"/>
       <hh:topBorder type="SOLID" width="0.12 mm" color="#000000"/><hh:bottomBorder type="SOLID" width="0.12 mm" color="#000000"/>
-      ${fill ? `<hh:fillBrush><hc:winBrush faceColor="${fill}" hatchColor="#000000" alpha="0"/></hh:fillBrush>` : ''}
+      ${fill ? `<hc:fillBrush><hc:winBrush faceColor="${fill}" hatchColor="#000000" alpha="0"/></hc:fillBrush>` : ''}
     </hh:borderFill>`;
     const bfLine = `<hh:borderFill id="6" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">
         <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
@@ -35,7 +37,7 @@
       <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
       <hh:leftBorder type="${s.l || 'NONE'}" width="0.12 mm" color="#000000"/><hh:rightBorder type="${s.r || 'NONE'}" width="0.12 mm" color="#000000"/>
       <hh:topBorder type="${s.t || 'NONE'}" width="0.12 mm" color="#000000"/><hh:bottomBorder type="${s.b || 'NONE'}" width="0.12 mm" color="#000000"/>
-      ${fill ? `<hh:fillBrush><hc:winBrush faceColor="${fill}" hatchColor="#000000" alpha="0"/></hh:fillBrush>` : ''}
+      ${fill ? `<hc:fillBrush><hc:winBrush faceColor="${fill}" hatchColor="#000000" alpha="0"/></hc:fillBrush>` : ''}
     </hh:borderFill>`;
     const borderFills = `<hh:borderFill id="1" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">
         <hh:slash type="NONE" Crooked="0" isCounter="0"/><hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
@@ -127,7 +129,7 @@ ${paraProperties}
       `<hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/><hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/>` +
       `<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/>` +
       `<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>` +
-      `<hp:pagePr landscape="WIDELY" width="${PAGE_W}" height="${PAGE_H}" gutterType="LEFT_ONLY"><hp:margin header="2834" footer="1701" gutter="0" left="${ML}" right="${MR}" top="${MT}" bottom="4535"/></hp:pagePr>` +
+      `<hp:pagePr landscape="WIDELY" width="${PAGE_W}" height="${PAGE_H}" gutterType="LEFT_ONLY"><hp:margin header="${MH}" footer="${MF}" gutter="0" left="${ML}" right="${MR}" top="${MT}" bottom="${MB}"/></hp:pagePr>` +
       `<hp:footNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="0" type="NONE" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="0" aboveLine="0"/><hp:numbering type="CONTINUOUS" newNum="0"/><hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>` +
       `<hp:endNotePr><hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/><hp:noteLine length="0" type="NONE" width="0.1 mm" color="#000000"/><hp:noteSpacing betweenNotes="0" belowLine="0" aboveLine="0"/><hp:numbering type="CONTINUOUS" newNum="0"/><hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>` +
       `<hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="CONTENT" headerInside="0" footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" bottom="1417"/></hp:pageBorderFill></hp:secPr></hp:run>` +
@@ -256,7 +258,7 @@ ${paraProperties}
     const w1 = Math.round(W * 0.153), w2 = Math.round(W * 0.40), w3 = Math.round(W * 0.25);
     const w4 = W - w1 - w2 - w3;
     const small = o.small != null ? o.small : 3, body = o.body != null ? o.body : 1;
-    const title = o.title != null ? o.title : 2, bold = o.bold != null ? o.bold : 4;
+    const title = o.title != null ? o.title : 6, bold = o.bold != null ? o.bold : 4;
     const center = o.center != null ? o.center : 1, fill = o.fill != null ? o.fill : 3;
     return table([
       [{ text: '과목코드', charPr: small, paraPr: center }, { text: examTitle(m), charPr: title, paraPr: center, span: 3, fill }],
@@ -404,7 +406,7 @@ ${paraProperties}
     partPara: '12', choicePara: '14', centerPara: '1', titlePara: '17', linePara: '16',
     ansLinePara: '19', labelPara: '2', tightPara: '20', lineBF: '7', boxBF: '8',
     tableBF: '2', cellBF: '2', headerFill: '4', styleId: '0', contentW: CONTENT_W, colW: CONTENT_W,
-    pageH: PAGE_H - MT - MB - 4000, page1H: PAGE_H - MT - MB - 4000 - 17000
+    pageH: PAGE_H - MT - MB - MH - MF - 2500, page1H: PAGE_H - MT - MB - MH - MF - 2500 - 17000
   });
 
   const docTitlePara = (text, ids) => p([{ t: text, charPr: ids.titleChar || ids.boldChar }], ids.titlePara || ids.centerPara, { styleId: ids.styleId });
@@ -429,7 +431,7 @@ ${paraProperties}
      3열 표(문항 | 답안 작성란 | 득점)만. 발문은 넣지 않는다.
      필기 줄 높이를 줄여 A4 2쪽(양면 1장) 안에 들어가게 맞춘다.
      ===================================================================== */
-  function answerSheetRows(exam) {
+  function answerSheetRows(exam, maxLines) {
     const items = (exam.items || []).filter(it => it.type === 'essay');
     const rows = [];
     items.forEach(it => {
@@ -437,7 +439,8 @@ ${paraProperties}
       const parts = it.parts || [];
       if (!parts.length) rows.push({ no: String(it.no), pts: it.points, slots: [{ label: '풀이과정', lines: 5 }] });
       else parts.forEach((part, pi) => rows.push({
-        no: part.label || `${it.no}-${pi + 1}`, pts: part.points, slots: SEM.slotLines(part)
+        no: part.label || `${it.no}-${pi + 1}`, pts: part.points,
+        slots: SEM.slotLines(part).map(sl => maxLines ? Object.assign({}, sl, { lines: Math.min(sl.lines, maxLines) }) : sl)
       }));
     });
     return rows;
@@ -445,7 +448,7 @@ ${paraProperties}
 
   /* 표의 행 하나가 필기 줄 한 줄 — 칸 테두리로 줄을 그린다(한글·뷰어 모두 보이게)
      한 표가 쪽을 넘지 않게 쪽마다 표를 따로 만들고, 사이에 쪽 나눔 문단을 넣는다. */
-  const ANS_LH = [1500, 1400, 1300, 1200, 1150, 1100, 1050];   // 필기 줄 높이 후보(HWPUNIT) ≈ 5.3~3.7 mm
+  const ANS_LH = [1700, 1550, 1450, 1350];   // 필기 줄 높이 후보(HWPUNIT) ≈ 5.3~3.7 mm
 
   /* 머리 부분(머리 표·제목·학번 표)이 차지하는 높이 어림 — 첫 쪽에 남는 자리를 잡는다 */
   function estXmlHeight(xml) {
@@ -469,10 +472,10 @@ ${paraProperties}
       { text: '답안 작성란', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
       { text: '득점', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill }
     ];
-    const blockH = LH + 150;   // 라벨이 붙은 첫 줄은 글자가 커서 조금 더 높인다
+    const blockH = Math.max(LH, 1400);   // 라벨이 붙은 첫 줄은 글자가 커서 조금 더 높인다
     const blocks = [];         // 세트 하나 = 블록 하나(세트 머리행 + 소문항들)
     let cur = null;
-    answerSheetRows(exam).forEach(r => {
+    answerSheetRows(exam, ids.maxSlotLines).forEach(r => {
       if (r.set) {
         cur = { rows: [[{ text: r.set, charPr: ids.boldChar, paraPr: labelPara, span: 3, fill: ids.headerFill }]], h: [1400], parts: [] };
         blocks.push(cur);
@@ -521,11 +524,13 @@ ${paraProperties}
       cur.push(b); used += bh;
     };
     blocks.forEach(b => {
-      const bh = b.h.reduce((a, c) => a + c, 0);
-      if (bh <= capN - headH) { put(b); return; }
-      /* 한 세트가 한 쪽보다 크면 세트 머리행과 소문항들을 따로 넣는다 */
-      put({ rows: [b.rows[0]], h: [b.h[0]] });
-      (b.parts || []).forEach(pt => put(pt));
+      /* 소문항 단위로 쪽을 채운다. 세트 머리행은 첫 소문항과 붙여 둔다 */
+      const parts = b.parts || [];
+      if (!parts.length) { put(b); return; }
+      const headRows = b.rows.length - parts.reduce((s, pt) => s + pt.rows.length, 0);
+      parts.forEach((pt, i) => put(i === 0 && headRows
+        ? { rows: b.rows.slice(0, headRows).concat(pt.rows), h: b.h.slice(0, headRows).concat(pt.h) }
+        : pt));
     });
     if (cur.length) chunks.push(cur);
     return { head, widths, headH, chunks, LH };
@@ -536,9 +541,13 @@ ${paraProperties}
       return [p([{ t: '서답형 문항이 없습니다. 설계에서 서답형 세트를 넣으면 이곳에 답안 칸이 만들어집니다.', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId })];
     }
     let plan = null;
-    for (const lh of ANS_LH) {
-      plan = answerSheetPlan(exam, ids, lh);
-      if (plan.chunks.length <= 2) break;
+    // 2쪽을 먼저 노리고, 안 되면 3쪽(칸당 최대 줄 수를 4 → 3줄로) — 그보다 더 줄이지는 않는다
+    const tries = [[2, 0], [3, 0], [3, 4], [3, 3]];
+    search: for (const [pages, maxSlotLines] of tries) {
+      for (const lh of ANS_LH) {
+        plan = answerSheetPlan(exam, Object.assign({}, ids, { maxSlotLines }), lh);
+        if (plan.chunks.length <= pages) break search;
+      }
     }
     const opts = {
       tableBF: ids.tableBF, cellBF: ids.cellBF, pageBreak: 'TABLE',
@@ -599,7 +608,7 @@ ${paraProperties}
             rows.push([
               { text: i === 0 ? `${it.no} (${fmtPts(it.points)}점)` : '', charPr: ids.boldChar, paraPr: ids.centerPara },
               { text: p2.label || `${it.no}-${i + 1}`, charPr: ids.smallChar, paraPr: ids.centerPara },
-              { text: String(p2.answer || ''), charPr: ids.bodyChar, paraPr: ids.centerPara },
+              { text: String(p2.answer || ''), charPr: ids.smallChar, paraPr: ids.centerPara },
               { text: p2.points != null && p2.points !== '' ? fmtPts(p2.points) : '', charPr: ids.smallChar, paraPr: ids.centerPara },
               { text: String(p2.rubric || ''), charPr: ids.smallChar, paraPr: ids.centerPara },
               { text: (p2.acceptedAnswers || []).join(' / '), charPr: ids.smallChar, paraPr: ids.centerPara },
@@ -607,7 +616,17 @@ ${paraProperties}
             ]);
           });
         }
-        out.push(p([{ tbl: table(rows, { widths, rowH: autoRowH(rows, widths), tableBF: ids.tableBF, cellBF: ids.cellBF, repeatHeader: true, pageBreak: 'NONE' }) }], ids.centerPara, { styleId: ids.styleId }));
+        // 글자처럼 놓인 표는 쪽에서 잘리지 않고 넘치므로, 높으면 머리행을 반복해 나눈다
+        const rowH = autoRowH(rows, widths);
+        const budget = (ids.pageH || 60000) - 14000;
+        let from = 1;
+        while (from < rows.length) {
+          let to = from, used = rowH[0];
+          while (to < rows.length && (to === from || used + rowH[to] <= budget)) used += rowH[to++];
+          const chunk = [rows[0]].concat(rows.slice(from, to));
+          out.push(p([{ tbl: table(chunk, { widths, rowH: [rowH[0]].concat(rowH.slice(from, to)), tableBF: ids.tableBF, cellBF: ids.cellBF, repeatHeader: true, pageBreak: 'NONE' }) }], ids.centerPara, { styleId: ids.styleId }));
+          from = to;
+        }
       });
       out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
     }
