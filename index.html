@@ -29,7 +29,7 @@
   <nav class="tabs" aria-label="단계">
     <button class="tab-btn is-active" data-tab="1" type="button"><span class="tab-no">1</span>출제 설계</button>
     <button class="tab-btn" data-tab="2" type="button"><span class="tab-no">2</span>생성·검수</button>
-    <button class="tab-btn" data-tab="3" type="button"><span class="tab-no">3</span>시험지·HWPX</button>
+    <button class="tab-btn" data-tab="3" type="button"><span class="tab-no">3</span>시험지·결재서류</button>
   </nav>
 </header>
 
@@ -272,6 +272,15 @@
       </div>
     </div>
 
+    <section class="card editor-card" id="editorCard">
+      <div class="card-head">
+        <h2>④ 문항 편집 · 부분 교체</h2>
+        <span class="badge badge-blue" id="editorBadge">0문항</span>
+      </div>
+      <p class="card-desc">문항을 펼쳐 발문·답안칸·필기 줄·배점·그림을 바로 고치면 <b>시험지·답안지·채점기준표·분류표가 즉시 함께</b> 바뀝니다. <b>🤖 이 문항만 다듬기</b>로 그 문항만 AI에 다시 맡길 수도 있습니다.</p>
+      <div id="itemEditor"></div>
+    </section>
+
     <div class="cta-row">
       <div class="cta-info" id="ctaInfo2"></div>
       <button class="btn btn-primary" id="btnGo3" type="button">시험지 미리보기로 →</button>
@@ -282,8 +291,8 @@
   <section class="panel" id="panel-3" aria-label="시험지 미리보기">
     <div class="panel-head">
       <div>
-        <h1>시험지 · HWPX</h1>
-        <p>학교 양식(머리 표 + 2단 + 꼬리말) 그대로 미리 보고, 한글 파일로 내려받으세요.</p>
+        <h1>시험지 · 결재 서류</h1>
+        <p>① 지필평가 시험지(원안지) ② 서답형 답안지 ③ 정답·채점기준표 ④ 이원목적분류표 — 학교 양식 그대로 미리 보고 한글(.hwpx)·엑셀(.xlsx)로 내려받으세요. 📦 버튼 한 번이면 4종을 한 파일로 묶어 줍니다.</p>
       </div>
     </div>
 
@@ -302,7 +311,47 @@
       <div class="tpl-info" id="tplInfo" hidden></div>
     </section>
 
+    <section class="card tpl-card" id="tplDocCard">
+      <div class="card-head">
+        <h2>🧾 답안지 · 채점기준표 학교 양식</h2>
+        <span class="hint">선택 사항</span>
+      </div>
+      <p class="card-desc">학교에서 쓰는 <b>서답형 답안지</b>·<b>채점기준표</b> .hwpx가 있으면 올려 주세요. 그 양식의 구조·글꼴·표 틀은 그대로 두고 내용만 새 시험으로 채웁니다. 올리지 않으면 깔끔한 기본 양식으로 만듭니다.</p>
+      <div class="tpl-row">
+        <div class="tpl-row-head"><b>② 서답형 학생 답안지</b><span class="badge badge-ok" id="tplBadgeAns" hidden>적용 중</span></div>
+        <div class="tpl-actions">
+          <label class="btn btn-ghost file-btn">답안지 .hwpx 올리기<input type="file" id="tplFileAns" accept=".hwpx,application/hwp+zip" hidden></label>
+          <button class="btn btn-ghost btn-sm" id="btnTplAnsReset" type="button" hidden>기본 양식으로</button>
+        </div>
+        <div class="tpl-status" id="tplStatusAns"></div>
+        <div class="tpl-info" id="tplInfoAns" hidden></div>
+      </div>
+      <div class="tpl-row">
+        <div class="tpl-row-head"><b>③ 정답 및 채점기준표</b><span class="badge badge-ok" id="tplBadgeRub" hidden>적용 중</span></div>
+        <div class="tpl-actions">
+          <label class="btn btn-ghost file-btn">채점기준표 .hwpx 올리기<input type="file" id="tplFileRub" accept=".hwpx,application/hwp+zip" hidden></label>
+          <button class="btn btn-ghost btn-sm" id="btnTplRubReset" type="button" hidden>기본 양식으로</button>
+        </div>
+        <div class="tpl-status" id="tplStatusRub"></div>
+        <div class="tpl-info" id="tplInfoRub" hidden></div>
+      </div>
+    </section>
+
+    <div class="doc-switch" id="docSwitch" role="group" aria-label="결재 서류">
+      <button type="button" data-doc="exam" class="is-on"><span class="ds-no">①</span><span class="ds-txt">지필평가 시험지<small>원안지</small></span></button>
+      <button type="button" data-doc="answer"><span class="ds-no">②</span><span class="ds-txt">서답형 답안지<small>학생용</small></span></button>
+      <button type="button" data-doc="rubric"><span class="ds-no">③</span><span class="ds-txt">정답·채점기준표<small>교사용</small></span></button>
+      <button type="button" data-doc="map"><span class="ds-no">④</span><span class="ds-txt">이원목적분류표<small>NEIS·결재</small></span></button>
+    </div>
+
     <div class="preview-bar">
+      <div class="blank-mode-wrap" id="blankModeWrap">
+        <span class="bm-label">시험지 여백</span>
+        <div class="seg seg-sm" id="blankMode" role="group" aria-label="시험지 여백">
+          <button type="button" data-val="paper" class="is-on">여백 넣기</button>
+          <button type="button" data-val="answer">답안지에만</button>
+        </div>
+      </div>
       <div class="seg seg-sm" id="viewMode" role="group" aria-label="보기">
         <button type="button" data-val="student" class="is-on">학생용</button>
         <button type="button" data-val="teacher">교사용</button>
@@ -316,6 +365,9 @@
       <div class="preview-actions">
         <button class="btn btn-soft btn-sm" id="btnSaveJson" type="button">JSON 저장</button>
         <button class="btn btn-soft btn-sm" id="btnPrint" type="button">인쇄 / PDF</button>
+        <button class="btn btn-ghost btn-sm" id="btnXlsx" type="button" hidden>엑셀(.xlsx)</button>
+        <button class="btn btn-ghost btn-sm" id="btnCsv" type="button" hidden>CSV</button>
+        <button class="btn btn-soft btn-sm" id="btnZip" type="button">📦 결재 4종 세트 (.zip)</button>
         <button class="btn btn-primary btn-sm" id="btnHwpx" type="button">.hwpx 다운로드</button>
       </div>
     </div>
@@ -333,14 +385,49 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<dialog class="help clipart-dialog" id="clipartDialog">
+  <form method="dialog">
+    <h2>📎 중학 과학 실험 그림</h2>
+    <p class="micro" id="clipartFor"></p>
+    <div class="clipart-grid" id="clipartGrid"></div>
+    <button class="btn btn-ghost btn-block" value="close">닫기</button>
+  </form>
+</dialog>
+
+<dialog class="help refine-dialog" id="refineDialog">
+  <form method="dialog">
+    <h2>🤖 이 문항만 다듬기</h2>
+    <p class="micro" id="refineTarget"></p>
+    <div class="field">
+      <label for="refineReq">한 줄 요청</label>
+      <textarea id="refineReq" rows="3" placeholder="예: 0.5 kg 대신 2 kg으로, 물 대신 소금물로 바꿔줘 / 같은 성취기준으로 다른 상황으로 교체"></textarea>
+    </div>
+    <p class="micro" id="refineHint"></p>
+    <div class="btn-row">
+      <button class="btn btn-primary btn-grow" id="btnRefineApi" type="button">AI로 이 문항만 다시 만들기</button>
+      <button class="btn btn-ghost" id="btnRefinePrompt" type="button">복사용 프롬프트</button>
+    </div>
+    <div class="api-status" id="refineStatus" hidden></div>
+    <div id="refinePasteWrap">
+      <div class="field">
+        <label for="refinePaste">1문항 JSON 붙여넣기 (해당 번호만 교체)</label>
+        <textarea id="refinePaste" rows="5" spellcheck="false" placeholder='{ "no": 1, "type": "essay", "stem": "...", "parts": [ ... ] }'></textarea>
+      </div>
+      <button class="btn btn-soft btn-block" id="btnRefineApply" type="button">이 문항만 교체</button>
+    </div>
+    <button class="btn btn-ghost btn-block" value="close">닫기</button>
+  </form>
+</dialog>
+
 <dialog class="help" id="helpDialog">
   <form method="dialog">
-    <h2>3단계로 끝내는 시험지</h2>
+    <h2>3단계로 끝내는 시험지 · 결재 4종</h2>
     <ol>
       <li><b>출제 설계</b> — 학교·학년·고사, 평가계획 성취기준, 문항 구성(서답형/객관식 자유), 작년 기출·출판사 금지 목록을 정합니다.</li>
       <li><b>생성·검수</b> — <b>복붙 모드</b>는 프롬프트를 복사해 클로드·챗지피티에 붙이고 JSON을 받아옵니다(추가 비용 0원). <b>API 모드</b>는 Gemini·OpenAI·Claude 키를 넣으면 원클릭으로 생성합니다(키는 이 브라우저에만 저장).</li>
-      <li><b>자동 검수</b> — ① 평가계획에 없는 성취기준 문항 ② 평가계획 성취기준 누락 ③ 기출·출판사 중복 ④ 배점 100점·보기 5개·꼬리말 학년을 검사합니다.</li>
-      <li><b>시험지·HWPX</b> — 학생용/교사용을 오가며 확인하고 <b>.hwpx</b>로 내려받아 한글에서 마무리합니다.</li>
+      <li><b>자동 검수</b> — 성취기준·중복·배점에 더해 <b>필수 단서 조항 · 정답 번호 분포 · 2022 개정 용어 · 답안칸 누락 · 그림(SVG)</b>까지 검사하고, 정답이 쏠리면 <b>한 번에 섞어</b> 줍니다.</li>
+      <li><b>문항 편집</b> — 문항을 펼쳐 발문·답안칸·필기 줄·배점·그림을 직접 고치면 4종 문서가 즉시 함께 바뀝니다. <b>🤖 이 문항만 다듬기</b>는 API 키가 있으면 그 문항만 다시 만들고, 없으면 1문항 프롬프트를 복사해 붙여넣은 JSON으로 그 번호만 갈아끼웁니다.</li>
+      <li><b>시험지·결재 서류</b> — ① 시험지(원안지) ② 서답형 답안지 ③ 정답·채점기준표 ④ 이원목적분류표를 미리 보고 <b>.hwpx</b>(분류표는 <b>.xlsx</b>)로 내려받습니다. <b>📦 결재 4종 세트</b>는 한 번에 zip으로 묶습니다.</li>
     </ol>
     <p class="micro">문항의 과학적 정확성은 생성 후 선생님이 한 번 더 확인하세요. 검수는 형식·범위·중복을 잡아 주는 안전장치입니다.</p>
     <button class="btn btn-primary btn-block" value="close">확인</button>
@@ -348,8 +435,11 @@
 </dialog>
 
 <script src="vendor/jszip.min.js"></script>
+<script src="shared.js"></script>
 <script src="standards.js"></script>
 <script src="sample.js"></script>
+<script src="clipart.js"></script>
+<script src="xlsx.js"></script>
 <script src="hwpx.js"></script>
 <script src="app.js"></script>
 </body>

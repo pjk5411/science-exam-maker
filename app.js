@@ -9,7 +9,10 @@
   const LS_KEYS = 'sem.apikeys.v1';
   const LS_MODE = 'sem.mode.v1';
   const LS_TPL = 'sem.template.v1';
-  const APP_VERSION = '1.0';
+  const LS_TPL_ANS = 'sem.template.answer.v2';
+  const LS_TPL_RUB = 'sem.template.rubric.v2';
+  const LS_UI = 'sem.ui.v2';
+  const APP_VERSION = '2.0';
 
   const DEFAULT_BLUEPRINT = {
     meta: {
@@ -48,7 +51,12 @@
     search: '',
     apiProvider: 'gemini',
     keys: {},
-    template: null   // { name, size, b64, info } — 학교 .hwpx 양식
+    template: null,      // { name, size, b64, info } — 학교 .hwpx 양식(시험지)
+    tplAnswer: null,     // 서답형 학생 답안지 양식
+    tplRubric: null,     // 정답 및 채점기준표 양식
+    doc: 'exam',         // exam | answer | rubric | map
+    blankMode: 'paper',  // paper: 시험지에도 여백 / answer: 답안지에만 여백
+    openItems: {}        // 문항 편집기 펼침 상태
   };
 
   /* ---------------- utils ---------------- */
@@ -79,6 +87,7 @@
         localStorage.setItem(LS_BP, JSON.stringify(state.bp));
         localStorage.setItem(LS_KEYS, JSON.stringify(state.keys));
         localStorage.setItem(LS_MODE, state.mode);
+        localStorage.setItem(LS_UI, JSON.stringify({ blankMode: state.blankMode }));
         el.textContent = '자동 저장'; el.classList.remove('is-saving');
       } catch (e) { el.textContent = '저장 불가'; }
     }, 350);
@@ -348,9 +357,19 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 1. 성취기준 범위: 위 평가계획 성취기준의 개념만 사용합니다. 목록에 없는 성취기준의 개념, 고등학교 수준 공식(F=ma, 운동 방정식 등)이나 용어는 쓰지 않습니다. 중학교 과학 교과서에 나오는 표현과 수준을 지킵니다.
 2. 성취기준 누락 금지: 위 성취기준마다 최소 1문항 이상 반드시 배정합니다. 모든 문항의 standard 필드에 코드를 정확히 적습니다.
 3. 중복 회피: 금지 목록과 소재·수치·질문 관점이 2가지 이상 겹치면 안 됩니다. 기출 문장을 숫자만 바꿔 쓰지 말고 완전히 새로운 실험·일상 상황을 만듭니다.
-4. 서답형 세트: 하나의 상황(자료) 아래 소문항 ${state.bp.blocks.filter(b => b.type === 'essay').map(b => b.subs).join('/') || 3}개가 개념 → 적용 → 오개념 판별 순으로 이어지게 합니다. 각 소문항에 정답, 채점기준(상/중/하), 배점(points — 소문항 배점의 합이 문항 배점과 같게), 답안칸 이름(blanks: "풀이과정", "그 까닭은" 등)을 넣습니다.
-5. 객관식: 보기는 정확히 5개, 정답은 1~5의 숫자(1=①)로 표시하고, 매력적인 오답과 오답풀이(explanation, wrongNote)를 넣습니다.
-6. 그림: 필요한 경우 diagram에 단순한 SVG를 넣습니다. 검은 선·흰 배경·viewBox 포함, 한국어 라벨 포함, 사진·그라데이션·외부 이미지 금지. 그림이 필요 없으면 diagram을 null로 둡니다.
+4. 서답형 세트: 하나의 상황(자료) 아래 소문항 ${state.bp.blocks.filter(b => b.type === 'essay').map(b => b.subs).join('/') || 3}개가 개념 → 적용 → 오개념 판별 순으로 이어지게 합니다. 각 소문항에 정답, 채점기준(상/중/하), 배점(points — 소문항 배점의 합이 문항 배점과 같게)을 넣습니다.
+4-1. 답안칸(blanks)은 발문이 요구하는 모든 항목을 넣습니다. '풀이과정' 하나로 뭉개지 마세요.
+   · 예: '힘의 크기와 방향을 구하고 풀이과정을 쓰시오' → ["힘 (N)", "방향", "풀이과정"]
+   · 단답 항목은 '크기 (N)', '방향', '까닭', '관계'처럼 학생이 무엇을 쓸지 알 수 있는 이름으로 씁니다.
+4-2. 소문항마다 blankLines(답안지에 인쇄할 필기 줄 수, 1~10)를 정합니다 — 단답 1~2, 서술·이유 5~6, 긴 계산·복합 풀이 8~10.
+4-3. 소문항마다 acceptedAnswers(인정할 수 있는 다른 표기·표현의 정답 예시)와 deductionRules(단위 누락·부분 점수 등 감점과 오답 기준)를 넣습니다.
+5. 객관식: 보기는 정확히 5개, 정답은 1~5의 숫자(1=①)로 표시하고, 매력적인 오답과 오답풀이(explanation, wrongNote)를 넣습니다. 정답 번호가 ①~⑤에 고르게 퍼지도록 배치합니다.
+6. 그림: 필요한 경우 diagram에 수능·고1 모평 스타일의 흑백 선화 SVG를 넣습니다.
+   · 통일된 검은 선(굵기 1.6~2.2) 하나와 흰 배경만 씁니다. 회색·색상·그라데이션·사진·그림자·이모지 금지.
+   · 라벨은 고딕(맑은 고딕/Noto Sans) 계열, 글자 크기 10~13, 한국어로 씁니다. 힘은 화살표로 표시하고 '힘 이름 + 크기 + 단위'(예: 마찰력 20 N)를 함께 적습니다.
+   · 용수철저울·비커·빗면·회로처럼 실험 기구는 실제 모양을 단순화해 그리고, 눈금·단위·기호를 빠뜨리지 않습니다.
+   · viewBox를 반드시 넣고(예: viewBox="0 0 380 200"), 배경은 흰 사각형으로 채웁니다. 불필요한 장식·테두리·제목은 넣지 않습니다.
+   · 그림이 필요 없으면 diagram을 null로 둡니다.
 7. 과학적 정확성: 단위(N, kg, m, cm, N/kg 등)와 계산을 검산하고, 질량과 무게를 구분합니다. 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다(LaTeX $...$ 금지).
 8. 표가 필요하면 item.table에 {"header":["열1","열2"],"rows":[["값","값"]]} 형식으로 넣습니다.
 
@@ -361,23 +380,24 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   "items": [
     {
       "no": 1, "type": "essay", "points": ${c.items[0] ? c.items[0].points : 15}, "standard": "${state.bp.standards[0] || '9과05-01'}",
-      "difficulty": "중", "intent": "이 문항의 출제의도 한 문장",
+      "difficulty": "중", "evalElement": "적용", "intent": "이 문항의 출제의도 한 문장",
       "stem": "상황·자료를 설명하는 발문",
       "diagram": "<svg xmlns=\\"http://www.w3.org/2000/svg\\" viewBox=\\"0 0 380 140\\" width=\\"380\\" height=\\"140\\">...</svg> 또는 null",
       "table": {"header": ["추의 질량(g)", "100", "200"], "rows": [["늘어난 길이(cm)", "2", "4"]]},
       "parts": [
-        {"label": "1-1", "points": 5, "question": "소문항 발문", "answer": "정답", "rubric": "상: ... / 중: ... / 하: ...", "blanks": ["풀이과정"]}
+        {"label": "1-1", "points": 5, "question": "힘의 크기와 방향을 구하고 풀이과정을 쓰시오.", "answer": "15 N, 오른쪽", "rubric": "상: 크기와 방향을 모두 바르게 씀 / 중: 크기만 바르게 씀 / 하: 모두 쓰지 못함", "blanks": ["힘 (N)", "방향", "풀이과정"], "blankLines": 6, "acceptedAnswers": ["15 N, 오른쪽", "15N, 오른쪽 방향"], "deductionRules": "단위(N)를 쓰지 않으면 1점 감점, 방향을 쓰지 않으면 2점 감점"}
       ],
       "wrongNote": "예상 오답과 지도 포인트"
     },
     {
       "no": ${c.essaySets + 1}, "type": "choice", "points": ${(c.items.find(i => i.type === 'choice') || {}).points || 8}, "standard": "${state.bp.standards[0] || '9과05-01'}",
-      "difficulty": "하", "intent": "출제의도 한 문장", "stem": "발문",
+      "difficulty": "하", "evalElement": "지식·이해", "intent": "출제의도 한 문장", "stem": "발문",
       "choices": ["보기 내용1", "보기 내용2", "보기 내용3", "보기 내용4", "보기 내용5"],
       "answer": 1, "explanation": "정답 해설", "wrongNote": "오답풀이"
     }
   ]
 }
+※ evalElement는 '지식·이해' 또는 '적용' 중 하나로 적습니다(이원목적분류표에 그대로 들어감).
 ※ choices에는 ①②③④⑤ 기호를 넣지 말고 내용만 5개 넣으세요. diagram·table이 필요 없으면 필드를 생략하거나 null로 두세요.
 ※ 문항 번호 no는 1부터 순서대로, 배점 합계는 정확히 100점이어야 합니다.
 
@@ -431,15 +451,31 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
         o.choices = Array.isArray(it.choices) ? it.choices.map(c => String(c).replace(/^[①②③④⑤]\s*/, '')) : [];
         o.answer = Number(it.answer) || 0;
       } else {
-        o.parts = Array.isArray(it.parts) ? it.parts.map((p, i) => ({
-          label: p.label || `${o.no}-${i + 1}`,
-          points: p.points != null && p.points !== '' ? Number(p.points) : null,
-          question: p.question || '',
-          answer: p.answer || '',
-          rubric: p.rubric || '',
-          blanks: Array.isArray(p.blanks) && p.blanks.length ? p.blanks : ['풀이과정']
-        })) : [];
+        o.parts = Array.isArray(it.parts) ? it.parts.map((p, i) => {
+          const blanksRaw = p.blanks;
+          let blanks = Array.isArray(blanksRaw) ? blanksRaw.map(x => String(x).trim()).filter(Boolean)
+            : (typeof blanksRaw === 'string' ? blanksRaw.split(/[,，\n]/).map(x => x.trim()).filter(Boolean) : []);
+          if (!blanks.length) blanks = ['풀이과정'];
+          const acc = p.acceptedAnswers != null
+            ? (Array.isArray(p.acceptedAnswers) ? p.acceptedAnswers.map(String) : String(p.acceptedAnswers).split(/[,，;\n]/).map(x => x.trim()).filter(Boolean))
+            : [];
+          const part = {
+            label: p.label || `${o.no}-${i + 1}`,
+            points: p.points != null && p.points !== '' ? Number(p.points) : null,
+            question: p.question || '',
+            answer: p.answer || '',
+            rubric: p.rubric || '',
+            blanks,
+            acceptedAnswers: acc,
+            deductionRules: p.deductionRules || ''
+          };
+          const bl = Number(p.blankLines);
+          part.blankLines = (p.blankLines != null && p.blankLines !== '' && Number.isFinite(bl)) ? Math.max(1, Math.min(10, Math.round(bl))) : null;
+          return part;
+        }) : [];
       }
+      o.difficulty = it.difficulty || '중';
+      o.evalElement = it.evalElement || '';
       items.push(o);
     });
     exam.items = items;
@@ -465,7 +501,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     }
     syncMeta(); renderBlocks(); renderStdChips(); renderStdUnits();
     state.checks = runChecks();
-    renderChecks(); renderPreview(); renderCta(); scheduleSave();
+    renderChecks(); renderItemEditor(); renderPreview(); renderCta(); scheduleSave();
     if (srcLabel) toast(`${srcLabel} · ${exam.items.length}문항 ${totalPoints(exam)}점 불러옴`);
     return true;
   }
@@ -616,12 +652,144 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       desc: fmtOk ? `${items.length}문항 ${total}점 · 꼬리말 ${exam.meta.footerGrade}학년 일치 · 보기 5개/정답 확인` : '형식 문제가 있습니다. 아래 항목을 확인하세요.'
     });
 
+    /* 4. 필수 단서 조항 */
+    let clueCount = 0;
+    const clueAdd = (it, text) => {
+      clueCount++;
+      issues.push({ level: 'warn', tag: '단서', no: it.no, text });
+    };
+    items.forEach(it => {
+      const t = itemText(it);
+      const calcish = /구하|계산|얼마|몇\s*(N|J|W|V|A|Ω|℃|배|m\/s)|무게/.test(t);
+      if (/무게|중력/.test(t) && /\d+(\.\d+)?\s*N\b/.test(t) && calcish && !/(1\s*kg|질량\s*1\s*kg)[^.]{0,24}(9\.8|10)\s*N|9\.8\s*N|N\s*\/\s*kg|중력\s*가속도/.test(t)) {
+        clueAdd(it, `${it.no}번에 중력(무게) 계산에 필요한 ‘중력가속도 9.8 N/kg(또는 10 N/kg)’ 단서가 없습니다.`);
+      }
+      const frictionGiven = /마찰력[^.]{0,12}\d+(\.\d+)?\s*N/.test(t);
+      if (calcish && !frictionGiven && /마찰|공기\s*저항/.test(t) && !/무시|마르는 것으로|없는 것으로|마찰력이 0|마찰이 0|마찰이 없는/.test(t)) {
+        clueAdd(it, `${it.no}번에 ‘마찰(공기 저항)은 무시한다’ 조건이 없습니다.`);
+      }
+      if (/열량|열\s*평형|비커|가열|온도가|열손실/.test(t) && !/열\s*손실|열손실|열이 출입|열 출입|단열|외부와의 열/.test(t)) {
+        clueAdd(it, `${it.no}번에 ‘열 손실은 무시한다’ 조건이 없습니다.`);
+      }
+    });
+    gates.push({
+      key: 'clue', label: '필수 단서 조항',
+      status: clueCount ? 'warn' : 'pass',
+      desc: clueCount ? `${clueCount}건 — 계산·실험 조건을 발문에 적으세요.` : '중력·마찰·열 손실 단서가 필요한 곳에 모두 적혀 있습니다.'
+    });
+
+    /* 5. 객관식 정답 번호 분포 */
+    const dist = [0, 0, 0, 0, 0];
+    choiceItems.forEach(c => { const a = Number(c.answer); if (a >= 1 && a <= 5) dist[a - 1]++; });
+    const nChoice = choiceItems.length;
+    const maxCount = Math.max.apply(null, dist);
+    const skewed = nChoice >= 4 && maxCount / nChoice >= 0.4;
+    const skewedNo = skewed ? dist.indexOf(maxCount) + 1 : 0;
+    if (skewed) {
+      issues.push({
+        level: 'warn', tag: '정답분포', no: null,
+        text: `객관식 ${nChoice}문항 중 ${maxCount}문항(${Math.round(maxCount / nChoice * 100)}%)의 정답이 ${'①②③④⑤'[skewedNo - 1]}번입니다. ‘정답 번호 고르게 섞기’로 보기와 정답을 함께 재배치하세요.`
+      });
+    }
+    gates.push({
+      key: 'dist', label: '객관식 정답 번호 분포',
+      status: !nChoice ? 'skip' : (skewed ? 'warn' : 'pass'),
+      desc: !nChoice ? '객관식 문항이 없습니다.'
+        : `①~⑤ ${dist.map((n, i) => `${i + 1}번 ${n}`).join(' · ')}${skewed ? ' — 한 번호에 쏠렸습니다.' : ''}`
+    });
+
+    /* 6. 2022 개정 용어 */
+    const TERM_RULES = [
+      { re: /합력/g, good: '알짜힘', why: '2022 개정 교육과정부터 ‘알짜힘’으로 씁니다.' },
+      { re: /힘의\s*세기/g, good: '힘의 크기', why: '힘은 ‘크기’로 나타냅니다.' },
+      { re: /마찰력의\s*세기/g, good: '마찰력의 크기', why: '힘은 ‘크기’로 나타냅니다.' },
+      { re: /무게가\s*(무겁|가볍)/g, good: '무게가 크다/작다', why: '무게는 ‘크다·작다’로 표현합니다.' },
+      { re: /질량이\s*(무겁|가볍)/g, good: '질량이 크다/작다', why: '질량은 ‘크다·작다’로 표현합니다.' }
+    ];
+    let termCount = 0;
+    items.forEach(it => {
+      const t = itemText(it);
+      TERM_RULES.forEach(r => {
+        if (r.re.test(t)) {
+          termCount++;
+          issues.push({ level: 'info', tag: '용어', no: it.no, text: `${it.no}번에 ‘${t.match(r.re)[0]}’ — ${r.why} ‘${r.good}’로 바꾸세요.` });
+        }
+        r.re.lastIndex = 0;
+      });
+      if (/무게[^.]{0,12}\d+(\.\d+)?\s*kg/.test(t)) {
+        termCount++;
+        issues.push({ level: 'warn', tag: '용어', no: it.no, text: `${it.no}번에 무게를 kg으로 표기했습니다. 무게는 N, 질량은 kg입니다.` });
+      }
+      if (/질량[^.]{0,12}\d+(\.\d+)?\s*N\b/.test(t)) {
+        termCount++;
+        issues.push({ level: 'warn', tag: '용어', no: it.no, text: `${it.no}번에 질량을 N으로 표기했습니다. 질량은 kg, 무게는 N입니다.` });
+      }
+    });
+    gates.push({
+      key: 'term', label: '2022 개정 용어',
+      status: termCount ? 'warn' : 'pass',
+      desc: termCount ? `${termCount}건 — 개정 용어·단위를 확인하세요.` : '개정 용어와 단위 표기가 맞습니다.'
+    });
+
+    /* 7. 답안칸(blanks) 누락 */
+    const NEED_RULES = [
+      { re: /(크기|세기)[와과를을]?\s*(구하|쓰|적|나타내|말하)/, want: /크기|세기|힘|N\b|값/, skipIf: /풀이|과정|계산/, label: '크기' },
+      { re: /방향[을를]?\s*(구하|쓰|적|나타내)/, want: /방향/, skipIf: /풀이|과정/, label: '방향' },
+      { re: /까닭|이유|왜/, want: /까닭|이유|서술|설명|논|관계/, label: '까닭' },
+      { re: /풀이\s*과정|과정을\s*쓰|계산\s*과정|식을\s*쓰/, want: /풀이|과정|계산|식/, label: '풀이과정' },
+      { re: /비교|논하/, want: /비교|논|서술|차이/, label: '비교' }
+    ];
+    let blankMiss = 0;
+    items.filter(i => i.type === 'essay').forEach(it => {
+      (it.parts || []).forEach(p2 => {
+        const q = String(p2.question || '');
+        const have = SEM.blanksOf(p2).join(' ');
+        NEED_RULES.forEach(r => {
+          if (r.skipIf && r.skipIf.test(have)) return;
+          if (r.re.test(q) && !r.want.test(have)) {
+            blankMiss++;
+            issues.push({
+              level: 'warn', tag: '답안칸', no: it.no,
+              text: `${it.no}번 ${p2.label} 발문은 ‘${r.label}’을 요구하는데 blanks에 없습니다(현재: ${have}).`
+            });
+          }
+        });
+      });
+    });
+    gates.push({
+      key: 'blanks', label: '답안칸 · 발문 일치',
+      status: blankMiss ? 'warn' : 'pass',
+      desc: blankMiss ? `${blankMiss}곳에서 발문이 요구하는 답안칸이 빠졌습니다.` : '발문이 요구하는 답안 항목이 blanks에 모두 들어 있습니다.'
+    });
+
+    /* 8. 그림(SVG) */
+    let figBad = 0;
+    items.forEach(it => {
+      const stem = String(it.stem || '');
+      if (it.diagram) {
+        const info = svgInfo(it.diagram);
+        if (!info.ok) {
+          figBad++;
+          issues.push({ level: 'warn', tag: '그림', no: it.no, text: `${it.no}번 그림(SVG)을 그릴 수 없습니다 — ${info.reason}. diagram을 고치거나 클립아트로 바꾸세요.` });
+        }
+      } else if (/그림|그래프|자료/.test(stem) && /(다음|위|아래)\s*(그림|그래프|자료)|그림\s*[ⅠⅡⅢⅣⅤ]?\s*[과와]?/.test(stem)) {
+        figBad++;
+        issues.push({ level: 'warn', tag: '그림', no: it.no, text: `${it.no}번 발문이 그림·그래프를 가리키는데 diagram이 비어 있습니다(그림 누락 의심).` });
+      }
+    });
+    gates.push({
+      key: 'figure', label: '그림(SVG) 렌더링',
+      status: figBad ? 'warn' : 'pass',
+      desc: figBad ? `${figBad}문항의 그림을 확인하세요.` : '그림이 있는 문항은 모두 정상 SVG입니다.'
+    });
+
     const critical = issues.filter(i => i.level === 'critical').length;
     const warn = issues.filter(i => i.level === 'warn').length;
     const verdict = critical ? 'fail' : (warn ? 'warn' : 'pass');
     const label = critical ? '보완 필요' : (warn ? '확인 권장' : '통과');
     return {
       verdict, label, gates, issues,
+      dist: { counts: dist, skewed, skewedNo, n: nChoice },
       mapping: Array.from(mapping.values()).sort((a, b) => a.code.localeCompare(b.code)),
       stats: { total, count: items.length, essay: essayItems.length, choice: choiceItems.length, critical, warn }
     };
@@ -649,6 +817,11 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       <div class="gates">${c.gates.map(g => `<div class="gate ${g.status}"><span class="dot"></span>
         <div><div class="g-title">${esc(g.label)}</div><div class="g-desc">${esc(g.desc)}</div></div></div>`).join('')}</div>`;
 
+    if (c.dist && c.dist.skewed) {
+      html += `<div class="check-action"><span>객관식 정답이 ${esc('①②③④⑤'[c.dist.skewedNo - 1])}번에 쏠렸습니다.</span>
+        <button class="btn btn-soft btn-sm" id="btnShuffleAnswers" type="button">🔀 정답 번호 고르게 섞기</button></div>`;
+    }
+
     html += `<div class="sec-title"><span>성취기준별 매핑표 (이원목적분류표 요약)</span><span class="hint">${c.mapping.length}개 기준</span></div>
       <table class="map-table"><thead><tr><th>성취기준</th><th>문항</th><th class="num">수</th><th class="num">배점</th></tr></thead><tbody>`;
     c.mapping.forEach(r => {
@@ -671,31 +844,104 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
         <div class="issue info"><span class="tag">완료</span><span>성취기준·형식 검사를 통과했습니다.${state.bp.avoid.trim() ? ' 기출·출판사 중복도 겹침이 없습니다.' : ' 금지 목록이 비어 있어 기출 중복은 비교하지 않았습니다.'} 문항의 과학적 내용은 한 번 더 눈으로 확인하세요.</span></div>`;
     }
     box.innerHTML = html;
+    const sb = $('#btnShuffleAnswers');
+    if (sb) sb.onclick = shuffleAnswers;
     renderCta();
   }
 
-  /* ---------------- preview ---------------- */
-  function sanitizeSvg(svg) {
-    if (!svg || typeof svg !== 'string') return '';
-    try {
-      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
-      if (doc.getElementsByTagName('parsererror').length) return '';
-      const root = doc.documentElement;
-      if (!root || root.nodeName.toLowerCase() !== 'svg') return '';
-      root.querySelectorAll('script,foreignObject,iframe,image').forEach(n => n.remove());
-      const walk = (el) => {
-        Array.from(el.attributes || []).forEach(a => {
-          if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !/^data:|^#/.test(a.value))) el.removeAttribute(a.name);
-        });
-        Array.from(el.children).forEach(walk);
-      };
-      walk(root);
-      if (!root.getAttribute('viewBox') && root.getAttribute('width') && root.getAttribute('height')) {
-        root.setAttribute('viewBox', `0 0 ${parseFloat(root.getAttribute('width'))} ${parseFloat(root.getAttribute('height'))}`);
-      }
-      return new XMLSerializer().serializeToString(root);
-    } catch (e) { return ''; }
+  /* ---------------- 시험지 그림(SVG) ---------------- */
+  const SVG_MAX = 400000;
+  function extractSvgSource(raw) {
+    if (!raw) return '';
+    if (typeof raw === 'object') return extractSvgSource(raw.svg || raw.source || raw.content || '');
+    if (typeof raw !== 'string') return '';
+    let s = raw.trim();
+    if (!s) return '';
+    s = s.replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '').trim();
+    s = s.replace(/^<\?xml[\s\S]*?\?>/i, '').replace(/^<!DOCTYPE[\s\S]*?>/i, '').trim();
+    return s;
   }
+  const escapeBareAmp = (s) => String(s).replace(/&(?!(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)/g, '&amp;');
+
+  function parseSvgSource(src) {
+    for (const t of [src, escapeBareAmp(src)]) {
+      try {
+        const doc = new DOMParser().parseFromString(t, 'image/svg+xml');
+        if (!doc.getElementsByTagName('parsererror').length) {
+          const root = doc.documentElement;
+          if (root && root.nodeName.toLowerCase() === 'svg') return root;
+        }
+      } catch (e) { /* 다음 방법 */ }
+    }
+    // HTML 파서 폴백: 속성 따옴표·닫힘 태그가 조금 틀려도 브라우저가 고쳐 준다
+    try {
+      const holder = document.createElement('div');
+      holder.innerHTML = src;
+      const el = holder.querySelector('svg');
+      if (el) return el;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  const DROP_TAGS = ['script', 'foreignobject', 'iframe', 'image', 'animate', 'set', 'audio', 'video'];
+
+  function svgInfo(raw) {
+    try {
+      const src = extractSvgSource(raw);
+      if (!src) return { ok: false, svg: '', reason: 'diagram이 비어 있습니다' };
+      if (src.length > SVG_MAX) return { ok: false, svg: '', reason: '그림이 너무 큽니다' };
+      if (!/<svg[\s>]/i.test(src)) return { ok: false, svg: '', reason: '<svg> 태그가 없습니다' };
+      const root = parseSvgSource(src);
+      if (!root) return { ok: false, svg: '', reason: 'SVG 문법을 해석하지 못했습니다' };
+
+      const out = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      Array.from(root.attributes || []).forEach(a => {
+        const n = a.name.toLowerCase();
+        if (n.startsWith('on')) return;
+        try { out.setAttribute(a.name, a.value); } catch (e) { /* ignore */ }
+      });
+      const copyChildren = (node, parent) => {
+        Array.from(node.childNodes).forEach(ch => {
+          if (ch.nodeType === 3) { parent.appendChild(document.createTextNode(ch.nodeValue)); return; }
+          if (ch.nodeType !== 1) return;
+          const tag = ch.nodeName.toLowerCase();
+          if (DROP_TAGS.includes(tag)) return;
+          const el = document.createElementNS('http://www.w3.org/2000/svg', ch.nodeName);
+          Array.from(ch.attributes || []).forEach(a => {
+            const n = a.name.toLowerCase();
+            if (n.startsWith('on')) return;
+            if ((n === 'href' || n === 'xlink:href') && !/^#/.test(a.value)) return;
+            if (n === 'style' && /url\s*\(\s*['"]?https?:/i.test(a.value)) return;
+            try { el.setAttribute(a.name, a.value); } catch (e) { /* ignore */ }
+          });
+          copyChildren(ch, el);
+          parent.appendChild(el);
+        });
+      };
+      copyChildren(root, out);
+
+      const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : 0; };
+      if (!out.getAttribute('viewBox')) {
+        const w = num(out.getAttribute('width')), h = num(out.getAttribute('height'));
+        if (w && h) out.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      }
+      if (!out.getAttribute('viewBox')) {
+        out.setAttribute('viewBox', '0 0 380 200');
+      }
+      if (!out.getAttribute('width') && !out.getAttribute('height')) {
+        const vb = (out.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+        out.setAttribute('width', String(vb[2] || 380));
+      }
+      if (!out.getAttribute('font-family')) {
+        out.setAttribute('font-family', "'Malgun Gothic','Noto Sans CJK KR','Apple SD Gothic Neo',sans-serif");
+      }
+      return { ok: true, svg: new XMLSerializer().serializeToString(out), reason: '' };
+    } catch (e) {
+      return { ok: false, svg: '', reason: 'SVG 처리 중 오류: ' + (e && e.message ? e.message : e) };
+    }
+  }
+  function sanitizeSvg(svg) { return svgInfo(svg).svg; }
+  window.SEMSvg = { sanitize: sanitizeSvg, info: svgInfo };
 
   /* 시험지 머리 표 — 주례여중 원본과 같이 2줄(과목코드 | 제목 / 과목코드값 | 시행일시 | 학교명) */
   function examTitleText(m) {
@@ -773,26 +1019,21 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     stem.innerHTML = `${noHtml} ${esc(keepUnit(it.stem || ''))} <span class="q-pts">${ptsLabel}</span>`;
     head.appendChild(stem);
 
-    if (it.type === 'choice') {
-      const ol = document.createElement('ol');
-      ol.className = 'q-choices';
-      const marks = ['①', '②', '③', '④', '⑤'];
-      ol.innerHTML = (it.choices || []).map((c, i) => `<li>${marks[i] || ''} ${esc(keepUnit(c))}</li>`).join('');
-      head.appendChild(ol);
-      frags.push(head);
-    } else {
-      frags.push(head);
+    frags.push(head);
+    {
       let figBlock = null;
       if (it.diagram) {
-        const svg = sanitizeSvg(it.diagram);
-        if (svg) {
-          figBlock = document.createElement('div');
-          figBlock.className = 'q-item q-figureblock';
-          figBlock.dataset.no = it.no;
-          figBlock.dataset.keep = '1';
-          figBlock.innerHTML = `<div class="q-figure">${svg}</div>`;
-          frags.push(figBlock);
+        const info = svgInfo(it.diagram);
+        figBlock = document.createElement('div');
+        figBlock.className = 'q-item q-figureblock';
+        figBlock.dataset.no = it.no;
+        figBlock.dataset.keep = '1';
+        if (info.ok) {
+          figBlock.innerHTML = `<div class="q-figure">${info.svg}</div>`;
+        } else {
+          figBlock.innerHTML = `<div class="q-figure q-figure-error">그림을 표시하지 못했습니다 — ${esc(info.reason)}</div>`;
         }
+        frags.push(figBlock);
       }
       if (it.table && it.table.header) {
         const t = document.createElement('table');
@@ -816,14 +1057,35 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
         q.innerHTML = `<span class="plabel">${esc(p.label)}.</span> ${esc(keepUnit(p.question))}` +
           (pp ? ` <span class="q-pts">[${pp}점]</span>` : '');
         f.appendChild(q);
-        (p.blanks && p.blanks.length ? p.blanks : ['풀이과정']).forEach(b => {
+        SEM.slotLines(p).forEach(slot => {
           const bl = document.createElement('p');
           bl.className = 'q-blank';
-          bl.innerHTML = `• ${esc(b)}:`;
+          bl.innerHTML = `• ${esc(slot.label)}:`;
           f.appendChild(bl);
+          if (state.blankMode === 'paper') {
+            const lines = document.createElement('div');
+            lines.className = 'q-lines';
+            for (let i = 0; i < slot.lines; i++) {
+              const d = document.createElement('span');
+              d.className = 'q-line';
+              lines.appendChild(d);
+            }
+            f.appendChild(lines);
+          }
         });
         frags.push(f);
       });
+      if (it.type === 'choice') {
+        const ol = document.createElement('ol');
+        ol.className = 'q-choices';
+        const marks = ['①', '②', '③', '④', '⑤'];
+        ol.innerHTML = (it.choices || []).map((c, i) => `<li>${marks[i] || ''} ${esc(keepUnit(c))}</li>`).join('');
+        const cb = document.createElement('div');
+        cb.className = 'q-item q-choiceblock';
+        cb.dataset.no = it.no;
+        cb.appendChild(ol);
+        frags.push(cb);
+      }
     }
     return frags;
   }
@@ -868,8 +1130,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     return blocks;
   }
 
-  function renderPreview() {
-    const area = $('#paperArea');
+  function renderExamPaper(area) {
     if (!state.exam) {
       area.innerHTML = `<div class="empty empty-paper"><strong>시험지가 없습니다</strong>
         <p>2단계에서 샘플을 불러오면 이곳에 학교 양식 시험지가 나타납니다.</p>
@@ -1196,20 +1457,20 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
   };
   const templateBytes = () => (state.template ? u8FromB64(state.template.b64) : null);
 
-  function setTplStatus(html, cls) {
-    const el = $('#tplStatus');
+  function setTplStatus(kind, html, cls) {
+    const el = $(TPL_KINDS[kind].status);
     if (!el) return;
     el.hidden = false;
     el.className = 'tpl-status' + (cls ? ' ' + cls : '');
     el.innerHTML = html;
   }
 
-  function showTemplateError(err, fileName) {
+  function showTemplateError(kind, err, fileName) {
     const T = window.HwpxTemplate || {};
     const code = (err && err.code) || 'corrupt';
     const msg = (T.guides && T.guides[code]) || '파일을 읽지 못했습니다.';
     const needHowto = ['hwp', 'encrypted', 'nothwpx', 'corrupt', 'damaged'].includes(code);
-    setTplStatus(
+    setTplStatus(kind,
       `<b>${esc(fileName || '올린 파일')}</b> — ${esc(msg)}` +
       (needHowto ? `<span class="howto"><b>이렇게 해 주세요.</b> ${esc(T.howto || '')}</span>` : ''),
       'is-error'
@@ -1217,15 +1478,22 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     toast('학교 양식을 읽지 못했습니다 — 안내를 확인하세요', 3600);
   }
 
-  function renderTemplate() {
-    const t = state.template;
-    const info = $('#tplInfo'), reset = $('#btnTplReset'), badge = $('#tplBadge');
+  const TPL_DEFAULT_TEXT = {
+    exam: '지금은 <b>기본 양식(주례여중)</b>으로 내보냅니다. 학교 원본 .hwpx를 올리면 그 양식 그대로 나옵니다.',
+    answer: '지금은 <b>깔끔한 학교 표준 서답형 답안지</b>로 만듭니다. 학교 답안지 .hwpx를 올리면 그 구조·글꼴 그대로 나옵니다.',
+    rubric: '지금은 <b>기본 채점기준표</b>로 만듭니다. 학교 채점기준표 .hwpx를 올리면 그 양식 그대로 나옵니다.'
+  };
+
+  function renderTpl(kind) {
+    const K = TPL_KINDS[kind];
+    const t = tplOf(kind);
+    const info = $(K.info), reset = $(K.reset), badge = $(K.badge);
     if (!info) return;
     if (!t) {
       info.hidden = true; info.innerHTML = '';
       if (reset) reset.hidden = true;
       if (badge) badge.hidden = true;
-      setTplStatus('지금은 <b>기본 양식(주례여중)</b>으로 내보냅니다. 학교 원본 .hwpx를 올리면 그 양식 그대로 나옵니다.');
+      setTplStatus(kind, TPL_DEFAULT_TEXT[kind]);
       applyTemplateCss();
       return;
     }
@@ -1233,26 +1501,35 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     const mm = (u) => Math.round(u * 25.4 / 7200);
     const pageW = mm((i.page && i.page.w) || 59528), pageH = mm((i.page && i.page.h) || 84188);
     const item = (k, v, cls) => `<div class="tpl-item${cls ? ' ' + cls : ''}"><dt>${k}</dt><dd>${v}</dd></div>`;
-    info.innerHTML = [
+    const rows = [
       item('올린 파일', `${esc(t.name)} <span class="hint">${(t.size / 1024).toFixed(0)}KB</span>`),
       item('용지 · 단', `${pageW}×${pageH}mm · <b>${i.columns || 1}단</b>`),
       item('본문 글꼴 · 크기', `${esc(i.font || '-')} · ${i.fontPt || '-'}pt`),
       item('줄간격', `${i.lineSpacing || '-'}%`),
       item('머리 표', i.hasHeadTable ? '감지 ✓ 그대로 씁니다' : '없음', i.hasHeadTable ? 'ok' : 'no'),
-      item('문항배점 표', i.hasPointsTable ? '감지 ✓ 숫자만 교체' : '없음', i.hasPointsTable ? 'ok' : 'no'),
       item('꼬리말', i.hasFooter ? '감지 ✓ 그대로 씁니다' : '없음', i.hasFooter ? 'ok' : 'no')
-    ].join('');
+    ];
+    if (kind === 'exam') rows.splice(5, 0, item('문항배점 표', i.hasPointsTable ? '감지 ✓ 숫자만 교체' : '없음', i.hasPointsTable ? 'ok' : 'no'));
+    info.innerHTML = rows.join('');
     info.hidden = false;
     if (reset) reset.hidden = false;
     if (badge) badge.hidden = false;
-    setTplStatus(`<b>‘${esc(t.name)}’</b> 양식을 적용했습니다. 이제 <b>.hwpx 다운로드</b>가 이 학교 양식 그대로 나갑니다.` +
+    setTplStatus(kind, `<b>‘${esc(t.name)}’</b> 양식을 적용했습니다. 이제 <b>${K.label} 내보내기</b>가 이 학교 양식 그대로 나갑니다.` +
       (t.persisted === false ? '<span class="howto">저장 공간이 부족해 이번 화면에서만 유지됩니다. 새로고침하면 다시 올려 주세요.</span>' : ''), 'is-ok');
     applyTemplateCss();
   }
 
+  const renderTemplate = () => renderTpl('exam');
+
+  function activeTpl() {
+    if (state.doc === 'answer') return state.tplAnswer || state.template;
+    if (state.doc === 'rubric') return state.tplRubric || state.template;
+    return state.template;
+  }
+
   function applyTemplateCss() {
     const root = document.documentElement;
-    const t = state.template;
+    const t = activeTpl();
     const vars = ['--tpl-font', '--tpl-body-size', '--tpl-line-height', '--tpl-title-size',
       '--tpl-pad-t', '--tpl-pad-r', '--tpl-pad-b', '--tpl-pad-l'];
     if (!t || !t.info) { vars.forEach(v => root.style.removeProperty(v)); return; }
@@ -1269,91 +1546,731 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     root.style.setProperty('--tpl-pad-r', mm(m.r || 4535));
   }
 
-  function persistTemplate() {
-    if (!state.template) return;
+  function persistTpl(kind) {
+    const K = TPL_KINDS[kind];
+    const t = tplOf(kind);
+    if (!t) return;
     try {
-      localStorage.setItem(LS_TPL, JSON.stringify(state.template));
-      state.template.persisted = true;
+      localStorage.setItem(K.ls, JSON.stringify(t));
+      t.persisted = true;
     } catch (e) {
-      state.template.persisted = false;   // 용량 초과 → 이번 화면에서만 유지
-      try { localStorage.removeItem(LS_TPL); } catch (_) { /* ignore */ }
+      t.persisted = false;   // 용량 초과 → 이번 화면에서만 유지
+      try { localStorage.removeItem(K.ls); } catch (_) { /* ignore */ }
     }
   }
 
-  async function restoreTemplate() {
+  async function restoreTpl(kind) {
+    const K = TPL_KINDS[kind];
     let raw = null;
-    try { raw = localStorage.getItem(LS_TPL); } catch (e) { raw = null; }
-    if (!raw) { renderTemplate(); return; }
+    try { raw = localStorage.getItem(K.ls); } catch (e) { raw = null; }
+    if (!raw) { renderTpl(kind); return; }
     try {
       const t = JSON.parse(raw);
       if (!t || !t.b64) throw new Error('empty');
       const bytes = u8FromB64(t.b64);
       const info = await window.HwpxTemplate.inspect(bytes, t.name);
-      state.template = { name: t.name || info.fileName, size: bytes.length, b64: t.b64, info, persisted: true };
+      state[K.key] = { name: t.name || info.fileName, size: bytes.length, b64: t.b64, info, persisted: true };
     } catch (e) {
-      state.template = null;
-      try { localStorage.removeItem(LS_TPL); } catch (_) { /* ignore */ }
+      state[K.key] = null;
+      try { localStorage.removeItem(K.ls); } catch (_) { /* ignore */ }
     }
-    renderTemplate();
+    renderTpl(kind);
     if (state.exam) renderPreview();
   }
+  const restoreTemplate = () => restoreTpl('exam');
 
-  async function pickTemplateFile(file) {
+  async function pickTplFile(kind, file) {
+    const K = TPL_KINDS[kind];
     if (!file) return;
-    setTplStatus(`<b>‘${esc(file.name)}’</b> 양식을 읽는 중…`, 'is-busy');
+    setTplStatus(kind, `<b>‘${esc(file.name)}’</b> 양식을 읽는 중…`, 'is-busy');
     try {
       const buf = new Uint8Array(await file.arrayBuffer());
       const info = await window.HwpxTemplate.inspect(buf, file.name);
-      state.template = { name: file.name, size: buf.length, b64: b64FromU8(buf), info };
-      persistTemplate();
-      renderTemplate();
+      state[K.key] = { name: file.name, size: buf.length, b64: b64FromU8(buf), info };
+      persistTpl(kind);
+      renderTpl(kind);
       renderPreview();
-      toast('학교 양식을 적용했습니다 — .hwpx에 그대로 반영됩니다');
+      toast('학교 양식을 적용했습니다 — 내보내기에 그대로 반영됩니다');
     } catch (e) {
-      state.template = null;
-      try { localStorage.removeItem(LS_TPL); } catch (_) { /* ignore */ }
-      renderTemplate();
-      showTemplateError(e, file.name);
+      state[K.key] = null;
+      try { localStorage.removeItem(K.ls); } catch (_) { /* ignore */ }
+      renderTpl(kind);
+      showTemplateError(kind, e, file.name);
     }
   }
 
-  function resetTemplate() {
-    state.template = null;
-    try { localStorage.removeItem(LS_TPL); } catch (e) { /* ignore */ }
-    renderTemplate();
+  function resetTpl(kind) {
+    const K = TPL_KINDS[kind];
+    state[K.key] = null;
+    try { localStorage.removeItem(K.ls); } catch (e) { /* ignore */ }
+    renderTpl(kind);
     renderPreview();
     toast('기본 양식으로 돌아왔습니다');
   }
 
   /* ---------------- HWPX ---------------- */
-  function fileName(ext) {
-    const m = state.exam ? state.exam.meta : state.bp.meta;
-    const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_');
-    return `${m.year}학년도_${m.grade}학년_${m.semester}학기_${m.examName}_${m.subject}_시험지.${ext}`;
-  }
   async function exportHwpx() {
     if (!state.exam) { toast('먼저 시험지를 불러오세요'); return; }
+    const kind = state.doc;
     const btn = $('#btnHwpx');
     const st = $('#hwStatus');
-    btn.disabled = true; btn.textContent = '생성 중…';
-    st.hidden = false; st.className = 'hw-status'; st.textContent = '한글(.hwpx) 파일을 만들고 있습니다…';
+    const tpl = tplOf(kind);
+    btn.disabled = true;
+    const oldLabel = btn.textContent;
+    btn.textContent = '생성 중…';
+    st.hidden = false; st.className = 'hw-status'; st.textContent = `${DOC_LABEL[kind]} 한글(.hwpx) 파일을 만들고 있습니다…`;
     try {
-      const tpl = state.template;
-      const blob = tpl
-        ? await window.HwpxTemplate.build(templateBytes(), state.exam, { includeKey: true })
-        : await window.buildHwpx(state.exam, { includeKey: true });
-      download(blob, fileName('hwpx'));
+      const blob = await buildDocBlob(kind);
+      download(blob, fileName('hwpx', kind));
       st.className = 'hw-status';
       st.textContent = tpl
-        ? `학교 양식 ‘${tpl.name}’ 그대로 내려받았습니다 (${(blob.size / 1024).toFixed(0)} KB). 원본의 글꼴·글자 크기·줄간격·표 틀·꼬리말이 그대로 들어 있고, 문항과 머리 표 정보만 새 시험으로 바뀌었습니다. 교사용 정답·해설 포함.`
-        : `내려받았습니다 (${(blob.size / 1024).toFixed(0)} KB). 한글에서 열어 학교 양식에 맞게 마무리하세요. 교사용 정답·해설이 함께 들어 있습니다.`;
-      toast(tpl ? '.hwpx 다운로드 완료 (학교 양식)' : '.hwpx 다운로드 완료');
+        ? `학교 양식 ‘${tpl.name}’ 그대로 내려받았습니다 (${(blob.size / 1024).toFixed(0)} KB).`
+        : `${DOC_LABEL[kind]} .hwpx를 내려받았습니다 (${(blob.size / 1024).toFixed(0)} KB). 한글에서 열어 확인하세요.`;
+      toast(`${DOC_LABEL[kind]} .hwpx 다운로드 완료`);
     } catch (e) {
       st.className = 'hw-status is-error';
       st.textContent = 'HWPX 생성 실패: ' + (e && e.message ? e.message : e);
     } finally {
-      btn.disabled = false; btn.textContent = '.hwpx 다운로드';
+      btn.disabled = false; btn.textContent = oldLabel;
     }
+  }
+
+  /* ================= 결재 4종 문서 미리보기 ================= */
+  function docFoot(pi, total) {
+    const m = state.exam ? state.exam.meta : state.bp.meta;
+    const foot = document.createElement('div');
+    foot.className = 'paper-foot';
+    foot.innerHTML = `<div class="foot-page">${esc(m.footerGrade || m.grade)}학년 ${esc(m.subject)} ${pi + 1}/${total}</div>
+      <p class="foot-copy">이 시험문제의 저작권은 부산시교육청(${esc(m.school)})에 있습니다.<br>저작권법에 의해 보호받는 저작물이므로 전재와 복제는 금지되며, 이를 어길 시 저작권법에 의거 처벌될 수 있습니다.</p>`;
+    return foot;
+  }
+
+  function docPaperClass() {
+    const tpl = state.doc === 'answer' ? (state.tplAnswer || null)
+      : state.doc === 'rubric' ? (state.tplRubric || null)
+        : state.template;
+    return 'paper' + (tpl ? ' use-tpl' : '');
+  }
+
+  /* 한 단 문서(답안지·채점기준표·분류표) — 숨김 용지에서 높이를 재어 쪽을 나눈다 */
+  function paginateSingle(area, headEls, blocks) {
+    const scaleWrap = document.createElement('div');
+    scaleWrap.className = 'paper-scale';
+    area.appendChild(scaleWrap);
+
+    const meas = document.createElement('div');
+    meas.className = docPaperClass();
+    Object.assign(meas.style, { position: 'fixed', left: '-30000px', top: '0', visibility: 'hidden', margin: '0' });
+    document.body.appendChild(meas);
+    headEls.forEach(el => meas.appendChild(el));
+    const body = document.createElement('div');
+    body.className = 'doc-body';
+    meas.appendChild(body);
+    blocks.forEach(b => body.appendChild(b.el));
+
+    const box = meas.getBoundingClientRect();
+    const cs = getComputedStyle(meas);
+    const padT = parseFloat(cs.paddingTop), padB = parseFloat(cs.paddingBottom);
+    const contentH = box.height - padT - padB;
+    const headH = headEls.reduce((s, el) => s + el.getBoundingClientRect().height + 3, 0);
+    const heights = blocks.map(b => b.el.getBoundingClientRect().height + (parseFloat(getComputedStyle(b.el).marginBottom) || 0));
+    blocks.forEach(b => b.el.remove());
+    document.body.removeChild(meas);
+
+    const pages = [];
+    let cur = [], used = 0, cap = contentH - headH - 8;
+    blocks.forEach((b, i) => {
+      const h = heights[i];
+      if (cur.length && used + h > cap) { pages.push(cur); cur = []; used = 0; cap = contentH; }
+      cur.push(b.el);
+      used += h;
+    });
+    if (cur.length || !pages.length) pages.push(cur);
+
+    pages.forEach((els, pi) => {
+      const paper = document.createElement('div');
+      paper.className = meas.className;
+      if (pi === 0) headEls.forEach(el => paper.appendChild(el));
+      const b = document.createElement('div');
+      b.className = 'doc-body';
+      els.forEach(el => b.appendChild(el));
+      paper.appendChild(b);
+      paper.appendChild(docFoot(pi, pages.length));
+      scaleWrap.appendChild(paper);
+    });
+    applyFit();
+    return pages.length;
+  }
+
+  function buildDocHead(exam) {
+    return [buildExamHead(exam)];
+  }
+
+  function buildAnswerTitle() {
+    const el = document.createElement('div');
+    el.className = 'doc-title';
+    el.textContent = '서답형 답안지';
+    return el;
+  }
+
+  function buildIdTable() {
+    const t = document.createElement('table');
+    t.className = 'as-id';
+    t.innerHTML = `<tr><th>학번</th><td></td><th>이름</th><td></td></tr>`;
+    return t;
+  }
+
+  function buildAnswerNotce(exam) {
+    if (!exam.meta || !exam.meta.notice) return null;
+    const p = document.createElement('p');
+    p.className = 'as-notice';
+    p.textContent = exam.meta.notice;
+    return p;
+  }
+
+  function answerBlocks(exam) {
+    const blocks = [];
+    const items = (exam.items || []).filter(it => it.type === 'essay');
+    if (!items.length) {
+      const d = document.createElement('div');
+      d.className = 'as-empty';
+      d.textContent = '서답형 문항이 없습니다. 설계에서 서답형 세트를 넣으면 이곳에 답안 칸이 만들어집니다.';
+      blocks.push({ el: d });
+      return blocks;
+    }
+    items.forEach(it => {
+      const head = document.createElement('div');
+      head.className = 'as-item-head';
+      head.innerHTML = `[서답형${esc(it.no)}] <span class="as-pts">(${esc(fmtPts(it.points))}점)</span>`;
+      (it.parts || []).forEach((part, pi) => {
+        const box = document.createElement('div');
+        box.className = 'as-part';
+        const pp = part.points != null && part.points !== '' ? `<span class="q-pts">[${esc(fmtPts(part.points))}점]</span>` : '';
+        box.innerHTML = `<div class="as-q"><span class="plabel">${esc(part.label)}.</span> ${esc(keepUnit(part.question))} ${pp}</div>`;
+        SEM.slotLines(part).forEach(slot => {
+          const lab = document.createElement('div');
+          lab.className = 'as-blank-label';
+          lab.innerHTML = `• ${esc(slot.label)} :`;
+          box.appendChild(lab);
+          const lines = document.createElement('div');
+          lines.className = 'as-lines';
+          for (let i = 0; i < slot.lines; i++) {
+            const d = document.createElement('div');
+            d.className = 'as-line';
+            lines.appendChild(d);
+          }
+          box.appendChild(lines);
+        });
+        if (pi === 0) {
+          const w = document.createElement('div');
+          w.className = 'as-item';
+          w.appendChild(head);
+          w.appendChild(box);
+          blocks.push({ el: w });
+        } else {
+          blocks.push({ el: box });
+        }
+      });
+    });
+    return blocks;
+  }
+
+  function renderAnswerPreview(area) {
+    const heads = buildDocHead(state.exam).concat([buildAnswerTitle(), buildIdTable()]);
+    const n = buildAnswerNotce(state.exam);
+    if (n) heads.push(n);
+    paginateSingle(area, heads, answerBlocks(state.exam));
+  }
+
+  const fmtCell = (v) => (String(v == null ? '' : v).trim() ? esc(v) : '<span class="cell-empty">—</span>');
+
+  function rubricBlocks(exam) {
+    const blocks = [];
+    const essays = (exam.items || []).filter(i => i.type === 'essay');
+    const choices = (exam.items || []).filter(i => i.type === 'choice');
+    const note = document.createElement('p');
+    note.className = 'rub-note';
+    note.textContent = '※ 소문항 배점의 합이 문항 배점과 같도록 하였고, 인정 정답과 감점·오답 기준을 함께 적었습니다.';
+    blocks.push({ el: note });
+    if (essays.length) {
+      const HEAD = '<colgroup><col style="width:8%"><col style="width:9%"><col style="width:19%"><col style="width:6%"><col style="width:23%"><col style="width:15%"><col style="width:20%"></colgroup>\n        <tr><th>문항</th><th>소문항</th><th>정답</th><th>배점</th><th>채점기준 (상/중/하)</th><th>인정 정답</th><th>감점·오답 기준</th></tr>';
+      essays.forEach(it => {
+        const t = document.createElement('table');
+        t.className = 'rub-table';
+        let html = HEAD;
+        const parts = it.parts || [];
+        if (!parts.length) {
+          html += `<tr><td><b>${esc(it.no)}</b> <span class="hint">(${esc(fmtPts(it.points))}점)</span></td><td>—</td><td>—</td><td>${esc(fmtPts(it.points))}</td><td>${fmtCell(it.wrongNote)}</td><td>—</td><td>—</td></tr>`;
+        } else {
+          parts.forEach((p, i) => {
+            html += `<tr><td>${i === 0 ? `<b>${esc(it.no)}</b> <span class="hint">(${esc(fmtPts(it.points))}점)</span>` : ''}</td>
+              <td>${esc(p.label || '')}</td>
+              <td>${fmtCell(p.answer)}</td>
+              <td>${esc(p.points != null && p.points !== '' ? fmtPts(p.points) : '')}</td>
+              <td>${fmtCell(p.rubric)}</td>
+              <td>${fmtCell((p.acceptedAnswers || []).join(' / '))}</td>
+              <td>${fmtCell(p.deductionRules)}</td></tr>`;
+          });
+        }
+        t.innerHTML = html;
+        blocks.push({ el: t });
+      });
+    }
+    if (choices.length) {
+      const t2 = document.createElement('table');
+      t2.className = 'rub-table';
+      let html = `<colgroup><col style="width:9%"><col style="width:9%"><col style="width:6%"><col style="width:41%"><col style="width:35%"></colgroup>
+        <tr><th>문항</th><th>정답</th><th>배점</th><th>해설</th><th>오답풀이</th></tr>`;
+      choices.forEach(c => {
+        html += `<tr><td><b>${esc(c.no)}</b></td><td>${esc('①②③④⑤'[(Number(c.answer) || 1) - 1] || '')}</td><td>${esc(fmtPts(c.points))}</td><td>${fmtCell(c.explanation)}</td><td>${fmtCell(c.wrongNote)}</td></tr>`;
+      });
+      t2.innerHTML = html;
+      blocks.push({ el: t2 });
+    }
+    return blocks;
+  }
+
+  function buildDocTitle(text) {
+    const el = document.createElement('div');
+    el.className = 'doc-title';
+    el.textContent = text;
+    return el;
+  }
+
+  function renderRubricPreview(area) {
+    paginateSingle(area, buildDocHead(state.exam).concat([buildDocTitle('정답 및 채점기준표')]), rubricBlocks(state.exam));
+  }
+
+  function mapTableRows(exam) {
+    const rows = [['문항번호', '단원', '성취기준', '평가요소', '난이도', '문항유형', '배점', '정답']];
+    (exam.items || []).forEach(it => {
+      const s = SEM.stdOf(it.standard);
+      rows.push([
+        String(it.no), s ? s.unit : '', it.standard || '',
+        SEM.evalElementOf(it, (it.parts || [])[0]), it.difficulty || '중',
+        it.type === 'choice' ? '선택형' : '서답형', Number(it.points) || 0, SEM.answerTextOf(it)
+      ]);
+    });
+    const total = (exam.items || []).reduce((s, it) => s + (Number(it.points) || 0), 0);
+    rows.push(['합계', '', '', '', '', '', total, '']);
+    return rows;
+  }
+
+  function renderMapPreview(area) {
+    const rows = mapTableRows(state.exam);
+    const t = document.createElement('table');
+    t.className = 'map-doc-table';
+    let html = `<colgroup><col style="width:9%"><col style="width:15%"><col style="width:14%"><col style="width:10%"><col style="width:8%"><col style="width:9%"><col style="width:6%"><col style="width:29%"></colgroup><tr>`;
+    rows[0].forEach(h => { html += `<th>${esc(h)}</th>`; });
+    html += '</tr>';
+    rows.slice(1).forEach((r, ri) => {
+      const total = ri === rows.length - 2;
+      html += `<tr${total ? ' class="is-total"' : ''}>` + r.map((v, ci) => `<td${ci === 0 ? ' class="c"' : ''}>${esc(v)}</td>`).join('') + '</tr>';
+    });
+    t.innerHTML = html;
+    paginateSingle(area, buildDocHead(state.exam).concat([buildDocTitle('이원목적분류표')]), [{ el: t }]);
+  }
+
+  function renderPreview() {
+    const area = $('#paperArea');
+    if (!state.exam) {
+      area.innerHTML = `<div class="empty empty-paper"><strong>시험지가 없습니다</strong>
+        <p>2단계에서 샘플을 불러오면 이곳에 학교 양식 시험지가 나타납니다.</p>
+        <button class="btn btn-soft" id="btnSample3" type="button">샘플 불러오기</button></div>`;
+      const b = $('#btnSample3'); if (b) b.onclick = loadSample;
+      return;
+    }
+    area.innerHTML = '';
+    if (state.doc === 'answer') return renderAnswerPreview(area);
+    if (state.doc === 'rubric') return renderRubricPreview(area);
+    if (state.doc === 'map') return renderMapPreview(area);
+    return renderExamPaper(area);
+  }
+
+  function setDoc(doc) {
+    state.doc = ['exam', 'answer', 'rubric', 'map'].includes(doc) ? doc : 'exam';
+    $$('#docSwitch button').forEach(b => b.classList.toggle('is-on', b.dataset.doc === state.doc));
+    const vm = $('#viewMode'); if (vm) vm.hidden = state.doc !== 'exam';
+    const bm = $('#blankModeWrap'); if (bm) bm.hidden = state.doc !== 'exam';
+    const x = $('#btnXlsx'); if (x) x.hidden = state.doc !== 'map';
+    const cv = $('#btnCsv'); if (cv) cv.hidden = state.doc !== 'map';
+    const hb = $('#btnHwpx');
+    if (hb) hb.textContent = { exam: '.hwpx 다운로드', answer: '답안지 .hwpx', rubric: '채점기준표 .hwpx', map: '분류표 .hwpx' }[state.doc];
+    applyTemplateCss();
+    renderPreview();
+  }
+
+  /* ================= 결재 문서 내보내기 ================= */
+  const DOC_LABEL = { exam: '시험지', answer: '서답형답안지', rubric: '채점기준표', map: '이원목적분류표' };
+  function fileName(ext, doc) {
+    const m = state.exam ? state.exam.meta : state.bp.meta;
+    const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_');
+    return `${m.year}학년도_${m.grade}학년_${m.semester}학기_${m.examName}_${m.subject}_${DOC_LABEL[doc || 'exam']}.${ext}`;
+  }
+  const TPL_KINDS = {
+    exam: { key: 'template', ls: LS_TPL, file: '#tplFile', status: '#tplStatus', info: '#tplInfo', badge: '#tplBadge', reset: '#btnTplReset', label: '시험지' },
+    answer: { key: 'tplAnswer', ls: LS_TPL_ANS, file: '#tplFileAns', status: '#tplStatusAns', info: '#tplInfoAns', badge: '#tplBadgeAns', reset: '#btnTplAnsReset', label: '서답형 답안지' },
+    rubric: { key: 'tplRubric', ls: LS_TPL_RUB, file: '#tplFileRub', status: '#tplStatusRub', info: '#tplInfoRub', badge: '#tplBadgeRub', reset: '#btnTplRubReset', label: '채점기준표' }
+  };
+  const tplOf = (kind) => {
+    const K = TPL_KINDS[kind] || TPL_KINDS.exam;
+    return state[K.key];
+  };
+  const tplBytes = (kind) => {
+    const t = tplOf(kind);
+    return t ? u8FromB64(t.b64) : null;
+  };
+
+  async function buildDocBlob(kind) {
+    const opts = { includeKey: true, blankMode: state.blankMode };
+    const bytes = tplBytes(kind);
+    if (bytes) opts.templateBytes = bytes;
+    return window.buildDoc(kind, state.exam, opts);
+  }
+
+  function mapTableRowsForXlsx(exam) {
+    const rows = mapTableRows(exam);
+    const m = exam.meta;
+    const title = `${m.year}학년도 ${m.grade}학년 ${m.semester}학기 ${m.examName} (${m.subject}) 이원목적분류표`;
+    return [[title], rows[0], ...rows.slice(1)];
+  }
+
+  async function exportXlsx() {
+    if (!state.exam) { toast('먼저 시험지를 불러오세요'); return; }
+    try {
+      const rows = mapTableRowsForXlsx(state.exam);
+      const blob = await window.buildXlsxBlob([{
+        name: '이원목적분류표', rows, widths: [10, 22, 14, 12, 8, 10, 7, 46],
+        titleRows: 1, merges: ['A1:H1']
+      }]);
+      download(blob, fileName('xlsx', 'map'));
+      toast('이원목적분류표 엑셀(.xlsx) 내려받음');
+    } catch (e) {
+      toast('엑셀 생성 실패: ' + (e && e.message ? e.message : e), 3200);
+    }
+  }
+
+  function exportCsv() {
+    if (!state.exam) { toast('먼저 시험지를 불러오세요'); return; }
+    const rows = mapTableRows(state.exam);
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), fileName('csv', 'map'));
+    toast('이원목적분류표 CSV(UTF-8) 내려받음');
+  }
+
+  async function exportZip() {
+    if (!state.exam) { toast('먼저 시험지를 불러오세요'); return; }
+    const btn = $('#btnZip'), st = $('#hwStatus');
+    const old = btn.textContent;
+    btn.disabled = true; btn.textContent = '묶는 중…';
+    st.hidden = false; st.className = 'hw-status';
+    try {
+      const zip = new JSZip();
+      for (const kind of ['exam', 'answer', 'rubric', 'map']) {
+        st.textContent = `${DOC_LABEL[kind]} 문서를 만들고 있습니다…`;
+        const blob = await buildDocBlob(kind);
+        zip.file(fileName('hwpx', kind), blob);
+      }
+      st.textContent = '이원목적분류표 엑셀을 만들고 있습니다…';
+      const xrows = mapTableRowsForXlsx(state.exam);
+      const xblob = await window.buildXlsxBlob([{
+        name: '이원목적분류표', rows: xrows, widths: [10, 22, 14, 12, 8, 10, 7, 46],
+        titleRows: 1, merges: ['A1:H1']
+      }]);
+      zip.file(fileName('xlsx', 'map'), xblob);
+      st.textContent = '압축 파일을 만들고 있습니다…';
+      const out = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+      const m = state.exam.meta;
+      download(out, `${m.year}학년도_${m.grade}학년_${m.semester}학기_${m.examName}_${m.subject}_결재4종세트.zip`);
+      st.className = 'hw-status';
+      st.textContent = `결재 4종 세트를 내려받았습니다 (${(out.size / 1024).toFixed(0)} KB) — ① 시험지 ② 서답형 답안지 ③ 정답 및 채점기준표 ④ 이원목적분류표(.hwpx + .xlsx)`;
+      toast('결재 4종 세트 다운로드 완료');
+    } catch (e) {
+      st.className = 'hw-status is-error';
+      st.textContent = '4종 세트 생성 실패: ' + (e && e.message ? e.message : e);
+    } finally {
+      btn.disabled = false; btn.textContent = old;
+    }
+  }
+
+  /* ================= 문항 편집기 ================= */
+  const DIFFS = ['상', '중', '하'];
+
+  function selOpts(list, cur) {
+    return list.map(v => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  }
+
+  function itemEditorHtml(it, idx) {
+    const isC = it.type === 'choice';
+    let body = `<div class="ie-grid">
+      <label>성취기준<input class="ie-in" data-idx="${idx}" data-path="standard" value="${esc(it.standard || '')}" placeholder="9과05-01"></label>
+      <label>난이도<select class="ie-in" data-idx="${idx}" data-path="difficulty">${selOpts(DIFFS, it.difficulty || '중')}</select></label>
+      <label>평가요소<select class="ie-in" data-idx="${idx}" data-path="evalElement">${selOpts(['', '지식·이해', '적용'], it.evalElement || '')}</select></label>
+      <label>출제의도<input class="ie-in" data-idx="${idx}" data-path="intent" value="${esc(it.intent || '')}"></label>
+    </div>
+    <label>발문<textarea class="ie-in" data-idx="${idx}" data-path="stem" rows="2">${esc(it.stem || '')}</textarea></label>`;
+
+    if (isC) {
+      body += `<div class="ie-choices">` + (it.choices || []).map((c, i) =>
+        `<label class="ie-choice"><span>${'①②③④⑤'[i] || ''}</span><input class="ie-in" data-idx="${idx}" data-path="choices.${i}" value="${esc(c)}"></label>`).join('') + `</div>
+      <div class="ie-grid">
+        <label>정답<select class="ie-in" data-idx="${idx}" data-path="answer" data-kind="num">${[1, 2, 3, 4, 5].map(v => `<option value="${v}"${Number(it.answer) === v ? ' selected' : ''}>${'①②③④⑤'[v - 1]}</option>`).join('')}</select></label>
+        <label>배점<input class="ie-in" type="number" data-idx="${idx}" data-path="points" data-kind="num" value="${esc(it.points)}"></label>
+      </div>
+      <label>해설<input class="ie-in" data-idx="${idx}" data-path="explanation" value="${esc(it.explanation || '')}"></label>
+      <label>오답풀이<input class="ie-in" data-idx="${idx}" data-path="wrongNote" value="${esc(it.wrongNote || '')}"></label>`;
+    } else {
+      body += `<div class="ie-grid"><label>배점<input class="ie-in" type="number" data-idx="${idx}" data-path="points" data-kind="num" value="${esc(it.points)}"></label></div>`;
+      body += (it.parts || []).map((p, pi) => `<div class="ie-part" data-idx="${idx}" data-part="${pi}">
+        <div class="ie-part-head"><b>${esc(p.label)}</b><button type="button" class="link-btn ie-del" data-act="del-part" data-idx="${idx}" data-part="${pi}">삭제</button></div>
+        <label>소문항 질문<textarea class="ie-in" data-idx="${idx}" data-path="parts.${pi}.question" rows="2">${esc(p.question || '')}</textarea></label>
+        <div class="ie-grid">
+          <label>답안칸 (쉼표로 구분)<input class="ie-in" data-idx="${idx}" data-path="parts.${pi}.blanks" data-kind="blanks" value="${esc(SEM.blanksOf(p).join(', '))}" placeholder="힘 (N), 풀이과정"></label>
+          <label>필기 줄 (1~10)<input class="ie-in" type="number" min="1" max="10" data-idx="${idx}" data-path="parts.${pi}.blankLines" data-kind="num" value="${p.blankLines != null ? p.blankLines : ''}" placeholder="자동 ${SEM.blankLinesOf(p)}"></label>
+          <label>배점<input class="ie-in" type="number" data-idx="${idx}" data-path="parts.${pi}.points" data-kind="num" value="${p.points != null ? p.points : ''}"></label>
+        </div>
+        <label>정답<input class="ie-in" data-idx="${idx}" data-path="parts.${pi}.answer" value="${esc(p.answer || '')}"></label>
+        <label>채점기준 (상/중/하)<textarea class="ie-in" data-idx="${idx}" data-path="parts.${pi}.rubric" rows="2">${esc(p.rubric || '')}</textarea></label>
+        <div class="ie-grid">
+          <label>인정 정답 (쉼표)<input class="ie-in" data-idx="${idx}" data-path="parts.${pi}.acceptedAnswers" data-kind="list" value="${esc((p.acceptedAnswers || []).join(', '))}"></label>
+          <label>감점·오답 기준<input class="ie-in" data-idx="${idx}" data-path="parts.${pi}.deductionRules" value="${esc(p.deductionRules || '')}"></label>
+        </div>
+      </div>`).join('');
+      body += `<button type="button" class="btn btn-ghost btn-sm ie-add" data-act="add-part" data-idx="${idx}">+ 소문항 추가</button>`;
+    }
+
+    const figInfo = it.diagram ? svgInfo(it.diagram) : null;
+    body += `<div class="ie-figure">
+      <div class="ie-figure-head"><b>그림</b><span class="hint">${it.diagram ? (figInfo.ok ? 'SVG 정상' : 'SVG 문제: ' + esc(figInfo.reason)) : '없음'}</span></div>
+      <textarea class="ie-in ie-svg" data-idx="${idx}" data-path="diagram" rows="3" placeholder="<svg viewBox=&quot;0 0 380 140&quot;>…</svg> — 비워 두면 그림 없음">${esc(it.diagram || '')}</textarea>
+      <div class="btn-row" style="margin-top:6px">
+        <button type="button" class="btn btn-soft btn-sm" data-act="clipart" data-idx="${idx}">📎 클립아트 넣기</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="clear-diagram" data-idx="${idx}">그림 지우기</button>
+      </div>
+    </div>
+    <div class="ie-actions"><button type="button" class="btn btn-soft btn-sm" data-act="refine" data-idx="${idx}">🤖 이 문항만 다듬기</button></div>`;
+
+    const tag = isC ? '객관식' : '서답형';
+    return `<details class="item-editor" data-idx="${idx}">
+      <summary><span class="ie-no">${esc(it.no)}</span><span class="ie-tag ${isC ? 'is-choice' : ''}">${tag}</span><span class="ie-stem">${esc(String(it.stem || '').slice(0, 60))}</span><span class="ie-pts">${esc(fmtPts(it.points))}점</span></summary>
+      <div class="ie-body">${body}</div>
+    </details>`;
+  }
+
+  function renderItemEditor() {
+    const box = $('#itemEditor');
+    if (!box) return;
+    if (!state.exam) {
+      box.innerHTML = `<div class="empty" style="padding:14px"><strong>편집할 문항이 없습니다</strong><p>샘플을 불러오거나 생성 결과를 넣으면 문항별로 고칠 수 있습니다.</p></div>`;
+      return;
+    }
+    box.innerHTML = state.exam.items.map((it, i) => itemEditorHtml(it, i)).join('');
+    $$('#itemEditor details').forEach(d => { if (state.openItems['i' + d.dataset.idx]) d.open = true; });
+    $$('#itemEditor details').forEach(d => d.addEventListener('toggle', () => {
+      state.openItems['i' + d.dataset.idx] = d.open;
+    }));
+    const badge = $('#editorBadge');
+    if (badge) badge.textContent = `${state.exam.items.length}문항`;
+  }
+
+  const normPath = (raw) => {
+    if (raw == null) return null;
+    const s = String(raw).trim();
+    if (!s) return null;
+    return /^\d+(\.\d+)?$/.test(s) ? Number(s) : s;
+  };
+
+  let editorTimer = null;
+  function onEditorInput(e) {
+    const el = e.target.closest ? e.target.closest('.ie-in') : e.target;
+    if (!el || !state.exam) return;
+    const idx = Number(el.dataset.idx);
+    const it = state.exam.items[idx];
+    if (!it) return;
+    const path = el.dataset.path;
+    const kind = el.dataset.kind;
+    let val = el.value;
+    const segs = path.split('.');
+    let obj = it;
+    for (let i = 0; i < segs.length - 1; i++) obj = obj[segs[i]];
+    const leaf = segs[segs.length - 1];
+    if (kind === 'blanks') {
+      obj[leaf] = String(val).split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      if (!obj[leaf].length) obj[leaf] = ['풀이과정'];
+    } else if (kind === 'list') {
+      obj[leaf] = String(val).split(/[,，;]/).map(s => s.trim()).filter(Boolean);
+    } else if (kind === 'num') {
+      const n = normPath(val);
+      if (leaf === 'blankLines') obj[leaf] = n == null ? null : Math.max(1, Math.min(10, Math.round(Number(n))));
+      else obj[leaf] = n == null ? (leaf === 'answer' ? 0 : null) : Number(n);
+    } else {
+      obj[leaf] = val;
+    }
+    const details = el.closest('details');
+    if (details && (path === 'stem' || path === 'points')) {
+      const s = details.querySelector('summary .ie-stem');
+      if (s) s.textContent = String(it.stem || '').slice(0, 60);
+      const p = details.querySelector('summary .ie-pts');
+      if (p) p.textContent = fmtPts(it.points) + '점';
+    }
+    clearTimeout(editorTimer);
+    editorTimer = setTimeout(() => {
+      state.checks = runChecks();
+      renderChecks();
+      renderPreview();
+      renderCta();
+      scheduleSave();
+    }, 320);
+  }
+
+  function onEditorClick(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || !state.exam) return;
+    const act = btn.dataset.act;
+    const idx = Number(btn.dataset.idx);
+    const it = state.exam.items[idx];
+    if (act === 'add-part') {
+      if (!it) return;
+      it.parts = it.parts || [];
+      const n = it.parts.length;
+      it.parts.push({ label: `${it.no}-${n + 1}`, points: null, question: '', answer: '', rubric: '', blanks: ['풀이과정'], blankLines: null, acceptedAnswers: [], deductionRules: '' });
+      state.openItems['i' + idx] = true;
+      renderItemEditor(); state.checks = runChecks(); renderChecks(); renderPreview();
+    } else if (act === 'del-part') {
+      if (!it) return;
+      const pi = Number(btn.dataset.part);
+      it.parts.splice(pi, 1);
+      it.parts.forEach((p, i) => { if (!p.label || /^\d+-\d+$/.test(p.label)) p.label = `${it.no}-${i + 1}`; });
+      state.openItems['i' + idx] = true;
+      renderItemEditor(); state.checks = runChecks(); renderChecks(); renderPreview();
+    } else if (act === 'clipart') {
+      openClipart(idx);
+    } else if (act === 'clear-diagram') {
+      if (!it) return;
+      it.diagram = null;
+      renderItemEditor(); state.checks = runChecks(); renderChecks(); renderPreview();
+    } else if (act === 'refine') {
+      openRefine(idx);
+    }
+  }
+
+  /* ================= 클립아트 ================= */
+  function openClipart(idx) {
+    const dlg = $('#clipartDialog');
+    state.clipartIdx = idx;
+    const it = state.exam && state.exam.items[idx];
+    $('#clipartFor').textContent = it ? `${it.no}번 문항의 그림으로 넣습니다 — 그림을 고르세요.` : '';
+    const grid = $('#clipartGrid');
+    grid.innerHTML = (window.SVG_CLIPARTS || []).map(c =>
+      `<button type="button" class="clip-item" data-clip="${esc(c.id)}"><span class="clip-img">${c.svg}</span><span class="clip-name">${esc(c.name)}</span><span class="clip-group">${esc(c.group)}</span></button>`).join('');
+    grid.onclick = (e) => {
+      const b = e.target.closest('[data-clip]');
+      if (!b) return;
+      const clip = window.getClipart(b.dataset.clip);
+      const item = state.exam.items[state.clipartIdx];
+      if (!clip || !item) return;
+      item.diagram = clip.svg;
+      dlg.close();
+      renderItemEditor(); state.checks = runChecks(); renderChecks(); renderPreview();
+      toast(`‘${clip.name}’ 그림을 ${item.no}번에 넣었습니다`);
+    };
+    if (dlg.showModal) dlg.showModal();
+  }
+
+  /* ================= 1문항 AI 다듬기 ================= */
+  function buildItemPrompt(it, req) {
+    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[지킬 것]\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 1~2, 서술·이유 5~6, 긴 계산·복합 풀이 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다(검은 선 한 가지·흰 배경·고딕 라벨·힘 화살표와 단위, 그라데이션·사진 금지, viewBox 포함). 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
+  }
+
+  function openRefine(idx) {
+    if (!state.exam) return;
+    state.refineIdx = idx;
+    const it = state.exam.items[idx];
+    $('#refineTarget').textContent = `${it.no}번 · ${it.type === 'choice' ? '객관식' : '서답형'} · ${String(it.stem || '').slice(0, 50)}`;
+    $('#refineReq').value = '';
+    $('#refinePaste').value = '';
+    $('#refineStatus').hidden = true;
+    const hasKey = !!($('#apiKey').value || '').trim() || !!state.keys[state.apiProvider];
+    $('#btnRefineApi').disabled = !hasKey;
+    $('#refineHint').textContent = hasKey
+      ? 'API 키가 있어 이 문항만 바로 다시 만들 수 있습니다. 키 없이도 복사용 프롬프트로 클로드·챗지피티에 붙여 넣고 결과를 아래에 붙여넣으면 됩니다.'
+      : 'API 키가 없어도 됩니다 — 복사용 프롬프트를 AI에 붙여 넣고, 받은 1문항 JSON을 아래에 붙여넣으세요.';
+    $('#refineDialog').showModal && $('#refineDialog').showModal();
+  }
+
+  function applyRefinedItem(raw) {
+    const idx = state.refineIdx;
+    const old = state.exam.items[idx];
+    if (!old) throw new Error('문항을 찾지 못했습니다.');
+    let obj = raw;
+    if (obj && obj.item) obj = obj.item;
+    if (Array.isArray(obj)) obj = obj[0];
+    if (!obj || typeof obj !== 'object' || !obj.stem) throw new Error('문항 JSON이 아닙니다.');
+    obj.no = old.no;
+    obj.type = old.type;
+    const exam = normalizeExam({ meta: state.exam.meta, items: [obj] });
+    const it = exam.items[0];
+    it.no = old.no;
+    if (!Number(it.points)) it.points = old.points;
+    if (!it.standard) it.standard = old.standard;
+    state.exam.items[idx] = it;
+    state.openItems['i' + idx] = true;
+    renderItemEditor();
+    state.checks = runChecks();
+    renderChecks(); renderPreview(); renderCta(); scheduleSave();
+    return it;
+  }
+
+  async function refineWithApi() {
+    const idx = state.refineIdx;
+    const it = state.exam.items[idx];
+    const st = $('#refineStatus');
+    const key = ($('#apiKey').value || '').trim() || state.keys[state.apiProvider] || '';
+    const model = $('#apiModel').value.trim();
+    if (!key) { st.hidden = false; st.className = 'api-status is-error'; st.textContent = 'API 키가 없습니다. 복사용 프롬프트를 쓰거나 키를 넣어 주세요.'; return; }
+    st.hidden = false; st.className = 'api-status'; st.textContent = '이 문항만 다시 만들고 있습니다…';
+    try {
+      const prompt = buildItemPrompt(it, $('#refineReq').value.trim());
+      const text = state.apiProvider === 'gemini' ? await callGemini(model, key, prompt)
+        : state.apiProvider === 'openai' ? await callOpenAI(model, key, prompt)
+          : await callClaude(model, key, prompt);
+      const obj = extractJson(text);
+      const made = applyRefinedItem(obj);
+      st.className = 'api-status is-ok';
+      st.textContent = `${made.no}번 문항을 교체했습니다.`;
+      toast(`${made.no}번 문항을 AI로 다듬었습니다`);
+      setTimeout(() => { const d = $('#refineDialog'); if (d && d.open) d.close(); }, 900);
+    } catch (e) {
+      st.className = 'api-status is-error';
+      st.textContent = '다듬기 실패: ' + String(e && e.message ? e.message : e).slice(0, 260);
+    }
+  }
+
+  /* ================= 정답 번호 섞기 ================= */
+  function shuffleAnswers() {
+    if (!state.exam) return;
+    const choices = state.exam.items.filter(i => i.type === 'choice');
+    if (!choices.length) { toast('객관식 문항이 없습니다'); return; }
+    const n = choices.length;
+    const targets = [];
+    for (let i = 0; i < n; i++) targets.push((i % 5) + 1);
+    for (let i = targets.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = targets[i]; targets[i] = targets[j]; targets[j] = t;
+    }
+    choices.forEach((c, i) => {
+      const want = targets[i];
+      const cur = Number(c.answer) || 1;
+      if (cur !== want && (c.choices || []).length >= want && c.choices[cur - 1] != null) {
+        const tmp = c.choices[want - 1];
+        c.choices[want - 1] = c.choices[cur - 1];
+        c.choices[cur - 1] = tmp;
+        c.answer = want;
+      }
+    });
+    state.checks = runChecks();
+    renderChecks(); renderPreview(); renderItemEditor(); scheduleSave();
+    toast('보기와 정답 번호를 함께 섞었습니다');
   }
 
   /* ---------------- events ---------------- */
@@ -1468,9 +2385,66 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     $('#tplFile').addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
-      pickTemplateFile(f);
+      pickTplFile('exam', f);
     });
-    $('#btnTplReset').addEventListener('click', resetTemplate);
+    $('#btnTplReset').addEventListener('click', () => resetTpl('exam'));
+    [['answer', '#tplFileAns', '#btnTplAnsReset'], ['rubric', '#tplFileRub', '#btnTplRubReset']].forEach(([kind, fileSel, resetSel]) => {
+      const fi = $(fileSel), rs = $(resetSel);
+      if (fi) fi.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        pickTplFile(kind, f);
+      });
+      if (rs) rs.addEventListener('click', () => resetTpl(kind));
+    });
+
+    $$('#docSwitch button').forEach(b => b.addEventListener('click', () => setDoc(b.dataset.doc)));
+    $$('#blankMode button').forEach(b => b.addEventListener('click', () => {
+      state.blankMode = b.dataset.val;
+      setSeg('blankMode', state.blankMode);
+      renderPreview();
+      scheduleSave();
+    }));
+    $('#btnZip').addEventListener('click', exportZip);
+    const xb = $('#btnXlsx'); if (xb) xb.addEventListener('click', exportXlsx);
+    const cb = $('#btnCsv'); if (cb) cb.addEventListener('click', exportCsv);
+
+    const editor = $('#itemEditor');
+    if (editor) {
+      editor.addEventListener('input', onEditorInput);
+      editor.addEventListener('change', onEditorInput);
+      editor.addEventListener('click', onEditorClick);
+    }
+    const rApi = $('#btnRefineApi');
+    if (rApi) rApi.addEventListener('click', refineWithApi);
+    const rPrompt = $('#btnRefinePrompt');
+    if (rPrompt) rPrompt.addEventListener('click', async () => {
+      const it = state.exam && state.exam.items[state.refineIdx];
+      if (!it) return;
+      const text = buildItemPrompt(it, $('#refineReq').value.trim());
+      try { await navigator.clipboard.writeText(text); toast('1문항 프롬프트를 복사했습니다 · AI에 붙여넣으세요'); }
+      catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('1문항 프롬프트를 복사했습니다'); } catch (_) { toast('복사 실패 — 프롬프트를 직접 선택하세요'); }
+        ta.remove();
+      }
+      $('#refinePasteWrap').hidden = false;
+    });
+    const rApply = $('#btnRefineApply');
+    if (rApply) rApply.addEventListener('click', () => {
+      const st = $('#refineStatus');
+      const raw = $('#refinePaste').value.trim();
+      if (!raw) { st.hidden = false; st.className = 'api-status is-error'; st.textContent = '붙여넣은 1문항 JSON이 없습니다.'; return; }
+      try {
+        const made = applyRefinedItem(extractJson(raw));
+        st.hidden = false; st.className = 'api-status is-ok'; st.textContent = `${made.no}번 문항을 교체했습니다.`;
+        toast(`${made.no}번 문항을 교체했습니다`);
+        setTimeout(() => { const d = $('#refineDialog'); if (d && d.open) d.close(); }, 800);
+      } catch (e) {
+        st.hidden = false; st.className = 'api-status is-error'; st.textContent = '교체 실패: ' + (e && e.message ? e.message : e);
+      }
+    });
 
     $$('#viewMode button').forEach(b => b.addEventListener('click', () => {
       state.view = b.dataset.val;
@@ -1508,6 +2482,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       }
       state.keys = JSON.parse(localStorage.getItem(LS_KEYS) || '{}') || {};
       state.mode = localStorage.getItem(LS_MODE) || 'copy';
+      const ui = JSON.parse(localStorage.getItem(LS_UI) || '{}') || {};
+      if (ui.blankMode === 'answer') state.blankMode = 'answer';
     } catch (e) { /* ignore */ }
 
     bind();
@@ -1524,9 +2500,14 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       $('#copyColumn').hidden = true; $('#apiColumn').hidden = false;
     }
     setSeg('viewMode', 'student');
+    setSeg('blankMode', state.blankMode);
     renderCta();
     renderTemplate();
+    renderItemEditor();
+    setDoc('exam');
     restoreTemplate();
+    restoreTpl('answer');
+    restoreTpl('rubric');
     document.documentElement.dataset.appVersion = APP_VERSION;
   }
 
