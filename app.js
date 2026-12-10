@@ -1416,7 +1416,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 
   /* ---------------- API ---------------- */
   const MODEL_LISTS = {
-    gemini: ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.5-pro'],
+    // 2.0-flash는 제공 종료, 2.5-flash·2.5-pro도 사용 중단(deprecated) — 지금 살아 있는 무료 티어 모델로
+    gemini: ['gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-3.6-flash'],
     openai: ['gpt-4.1', 'gpt-4.1-mini', 'gpt-4o', 'gpt-4o-mini'],
     claude: ['claude-sonnet-4-5-20250929', 'claude-opus-4-1-20250805', 'claude-haiku-4-5-20251001']
   };
@@ -1426,8 +1427,12 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     openai: m => m.replace(/^gpt-/, ''),
     claude: m => m.replace(/^claude-/, '').replace(/-\d{8}$/, '')
   };
+  const MODEL_FLAGS = {
+    'gemini-3.8-flash': '추천',
+    'gemini-4-hydrogen': '최신'
+  };
   const MODEL_HELP = {
-    gemini: 'gemini-2.0-flash는 제공이 종료되었습니다. 위 칩을 누르면 바로 바뀌고, 목록에 없으면 직접 입력하세요.',
+    gemini: 'gemini-2.0-flash는 제공이 종료되어 기본을 3.8-flash로 바뀌었습니다. 흰 칩은 모두 무료 티어에서 쓸 수 있고, 목록에 없으면 직접 입력하세요.',
     openai: '위 칩을 누르면 바로 바뀝니다. 목록에 없으면 직접 입력하세요.',
     claude: '위 칩을 누르면 바로 바뀝니다. 목록에 없으면 직접 입력하세요.'
   };
@@ -1435,10 +1440,11 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     const box = $('#modelPresets');
     if (!box) return;
     const short = MODEL_SHORT[p] || (m => m);
-    box.innerHTML = MODEL_LISTS[p].map((m, i) => {
+    box.innerHTML = MODEL_LISTS[p].map((m) => {
       const label = esc(short(m));
       const full = esc(m);
-      return `<button type="button" class="chip-btn model-chip" data-model="${full}" title="${full}" aria-pressed="false" aria-label="모델 ${full}">${i === 0 ? '<span class="model-chip-flag">추천</span>' : ''}${label}</button>`;
+      const flag = MODEL_FLAGS[m] ? `<span class="model-chip-flag">${MODEL_FLAGS[m]}</span>` : '';
+      return `<button type="button" class="chip-btn model-chip" data-model="${full}" title="${full}" aria-pressed="false" aria-label="모델 ${full}">${flag}${label}</button>`;
     }).join('');
     syncModelChips();
   }
