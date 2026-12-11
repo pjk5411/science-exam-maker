@@ -394,7 +394,9 @@
   function standardLines() {
     return state.bp.standards.map(code => {
       const s = stdByCode(code);
-      return `- [${normalizeCode(code)}] ${s ? s.text : '(직접 추가한 성취기준)'}`;
+      const r = ruleFor(code);
+      const u = r ? ruleUnit(r.u) : null;
+      return `- [${normalizeCode(code)}] ${s ? s.text : '(직접 추가한 성취기준)'}${u && r.u !== 'common' ? ` 〔${u.no}단원 ${u.name}〕` : ''}`;
     }).join('\n') || '- (선택 없음)';
   }
   function stdGuideLines() {
@@ -413,6 +415,60 @@
   }
   function stdNoteCount() {
     return state.bp.standards.map(normalizeCode).filter(isStdNoteSet).length;
+  }
+
+  /* ---------------- 단원 규칙 · 오개념 · 그림 함정 (rules.js) ---------------- */
+  function ruleFor(code) {
+    const R = window.STANDARD_RULES || {};
+    return (R.codes || {})[normalizeCode(code)] || null;
+  }
+  function ruleUnit(key) {
+    const R = window.STANDARD_RULES || {};
+    if (!key) return null;
+    if (key === 'common') return R.common || null;
+    return (R.units || {})[key] || null;
+  }
+  /* 선택한 성취기준 → 단원별 묶음 [{key, unit, codes:[{code, focus}]}] (선택 순서 유지) */
+  function ruleGroups(codes) {
+    const map = new Map();
+    (codes || []).map(normalizeCode).forEach(code => {
+      const r = ruleFor(code);
+      if (!r) return;
+      if (!map.has(r.u)) map.set(r.u, { key: r.u, unit: ruleUnit(r.u), codes: [] });
+      map.get(r.u).codes.push({ code, focus: r.focus || '' });
+    });
+    return Array.from(map.values()).filter(g => g.unit);
+  }
+  function ruleUnitCount(codes) {
+    return ruleGroups(codes).length;
+  }
+  function ruleBlockLines(codes) {
+    const groups = ruleGroups(codes);
+    if (!groups.length) return '- (선택한 성취기준에 해당하는 단원 규칙 데이터가 없습니다 — 위 [출제 원칙]만 적용)'; 
+    return groups.map(g => {
+      const u = g.unit;
+      const head = g.key === 'common'
+        ? `■ ${u.name} — ${g.codes.map(c => c.code).join(', ')}`
+        : `■ ${u.no}단원 ${u.name} (${u.grade}학년·${u.area}) — ${g.codes.map(c => c.code).join(', ')}`;
+      const out = [head];
+      if (u.keep && u.keep.length) out.push(`· 지킬 것: ${u.keep.join(' / ')}`);
+      if (u.avoid && u.avoid.length) out.push(`· 다루지 않음(발문·보기·정답·그림·해설 어디에도 쓰지 않음): ${u.avoid.join(' / ')}`);
+      if (u.miscon && u.miscon.length) out.push(`· 오개념(매력적 오답·오개념 판별 소문항의 소재): ${u.miscon.join(' / ')}`);
+      if (u.fig && u.fig.length) out.push(`· 그림·모형 함정: ${u.fig.join(' / ')}`);
+      if (g.codes.length) out.push(`· 성취기준별: ${g.codes.map(c => `${c.code} — ${c.focus}`).join(' / ')}`);
+      return out.join('\n');
+    }).join('\n');
+  }
+  function figSpecLines(compact) {
+    const s = window.EXAM_FIGURE_SPEC || null;
+    const lines = s ? (compact ? s.compact : s.full) : [];
+    return lines.length ? lines.map(l => `· ${l}`).join('\n') : '· (도식 규격 데이터 없음)'; 
+  }
+  function figSpecTitle() {
+    return (window.EXAM_FIGURE_SPEC && window.EXAM_FIGURE_SPEC.title) || '한국 교육과정평가원 도식 규격';
+  }
+  function ruleSource() {
+    return (window.STANDARD_RULES && window.STANDARD_RULES.source) || 'pjk5411/science tools/rules';
   }
   function compositionText() {
     const c = composition();
@@ -449,6 +505,10 @@ ${standardLines()}
 [성취기준별 난이도 · 오개념 지침 — 지정된 성취기준은 이대로]
 ${stdGuideLines()}
 ※ 난이도를 지정한 성취기준의 문항은 difficulty 필드에도 그 값을 적습니다. 오개념·중점 포인트는 그 성취기준 문항의 발문·보기·소문항(오개념 판별)에 실제로 드러나게 합니다. 지정하지 않은 성취기준은 자동(교과서·평가계획 기본 수준)입니다.${diffBlock}
+[단원 규칙 · 오개념 · 그림 함정 — 선택한 성취기준의 단원만] (출처: ${ruleSource()})
+${ruleBlockLines(state.bp.standards)}
+※ '지킬 것'은 모든 문항이 지키고, '다루지 않음'은 발문·보기·정답·해설·그림 어디에도 쓰지 않으며, '오개념'은 매력적 오답과 오개념 판별 소문항의 소재로 씁니다.
+
 [문항 구성 — 정확히 지킬 것]
 ${compositionText()}
 
@@ -469,7 +529,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 4-2. 소문항마다 blankLines(답안지·시험지에 인쇄할 필기 줄 수, 1~10)를 정합니다 — 단답 2줄, 이유·까닭·설명을 적는 문항 5줄, 풀이과정·계산이 복잡한 문항은 8~10줄.
 4-3. 소문항마다 acceptedAnswers(인정할 수 있는 다른 표기·표현의 정답 예시)와 deductionRules(단위 누락·부분 점수 등 감점과 오답 기준)를 넣습니다.
 5. 객관식: 보기는 정확히 5개, 정답은 1~5의 숫자(1=①)로 표시하고, 매력적인 오답과 오답풀이(explanation, wrongNote)를 넣습니다. 정답 번호가 ①~⑤에 고르게 퍼지도록 배치합니다.
-6. 그림: 필요한 경우 diagram에 수능·고1 모평 스타일의 흑백 선화 SVG를 넣습니다.
+6. 그림: 필요한 경우 diagram에 수능·모평·학업성취도평가 스타일의 흑백 선화 SVG를 넣습니다(아래 [도식 규격]을 함께 적용).
    · 색은 먹색 #111111과 흰색 #FFFFFF만 씁니다. currentColor·var(--…)·CSS 변수·부모 색 상속은 절대 쓰지 마세요(그림을 파일로 떼어 내면 선이 사라져 그림이 통째로 비어 나갑니다). 회색·색상·그라데이션·사진·그림자·이모지 금지.
    · stroke·fill 값은 요소마다 직접 적습니다. 선만 그리는 도형은 fill="none", 면을 채우는 도형은 fill="#FFFFFF" stroke="#111111"로 씁니다.
    · viewBox를 반드시 넣고(예: viewBox="0 0 380 200"), 그림 내용은 viewBox 가장자리에서 사방 15px 이상 안쪽에 그립니다(잘림 방지). 배경은 흰 사각형으로 채웁니다.
@@ -482,6 +542,11 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
    · 그림이 필요 없으면 diagram을 null로 둡니다.
 7. 과학적 정확성: 단위(N, kg, m, cm, N/kg 등)와 계산을 검산하고, 질량과 무게를 구분합니다. 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다(LaTeX $...$ 금지).
 8. 표가 필요하면 item.table에 {"header":["열1","열2"],"rows":[["값","값"]]} 형식으로 넣습니다.
+9. 단원 규칙 우선: 위 [단원 규칙]의 '지킬 것'은 반드시 지키고, '다루지 않음'에 있는 용어·개념·계산은 발문·보기·정답·해설·그림에 절대 쓰지 않습니다. '오개념'은 매력적인 오답이나 오개념 판별 소문항의 소재로 활용합니다.
+
+[도식 규격 — ${figSpecTitle()}]
+${figSpecLines(false)}
+※ 위 6번 그림 지침과 내용이 다르면 이 도식 규격을 우선합니다.
 
 [JSON 스키마 — 이 구조 그대로]
 {
@@ -518,7 +583,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     const out = $('#promptOut');
     if (out) out.textContent = buildPrompt();
     const meta = $('#promptMeta');
-    if (meta) meta.textContent = `${state.bp.standards.length}개 성취기준 · ${composition().count}문항${stdNoteCount() ? ` · 난이도·오개념 ${stdNoteCount()}개` : ''}`;
+    if (meta) meta.textContent = `${state.bp.standards.length}개 성취기준 · ${composition().count}문항${stdNoteCount() ? ` · 난이도·오개념 ${stdNoteCount()}개` : ''}${ruleUnitCount(state.bp.standards) ? ` · 단원 규칙 ${ruleUnitCount(state.bp.standards)}개 단원 자동 주입` : ''}`;
   }
 
   /* ---------------- CTA ---------------- */
@@ -2649,7 +2714,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     return lines.join('\n');
   }
   function buildItemPrompt(it, req) {
-    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트를 문항(발문·보기·소문항)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 2, 이유·설명 5, 복잡한 풀이·계산 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다 — 색은 #111111과 흰 배경만 쓰고 currentColor·var(--…)는 금지, stroke·fill은 요소마다 직접 적고, viewBox 사방 15px 안쪽에 그리고, 글자끼리·글자와 선은 8px 이상 떨어뜨립니다. 회로는 닫힌 고리로, 힘은 작용점에서 방향에 맞게, 빛은 입사각=반사각으로 그립니다. 실험 기구는 실제 모양(삼각플라스크·비커·주사기·유리관)으로 그려 사각형 하나로 대신하지 말고, 힘 화살표는 물체 바깥 경계에서 시작·끝나 수치 라벨을 지나지 않게 합니다. 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
+    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[단원 규칙 · 오개념 · 그림 함정 — 이 문항의 성취기준] (출처: ${ruleSource()})\n${ruleBlockLines([it.standard])}\n\n[도식 규격 — ${figSpecTitle()}]\n${figSpecLines(true)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트와 [단원 규칙]의 '지킬 것'을 문항(발문·보기·소문항·그림)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다. '다루지 않음'에 있는 개념·용어·계산은 쓰지 않고, '오개념'은 매력적 오답·오개념 판별 소문항의 소재로 씁니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 2, 이유·설명 5, 복잡한 풀이·계산 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평·학업성취도평가 스타일 흑백 선화 SVG를 넣고 위 [도식 규격]을 그대로 지킵니다 — 색은 #111111과 흰 배경만 쓰고 currentColor·var(--…)는 금지, stroke·fill은 요소마다 직접 적고, viewBox 사방 15px 안쪽에 그리고, 글자끼리·글자와 선은 8px 이상 떨어뜨립니다. 회로는 닫힌 고리로, 힘은 작용점에서 방향에 맞게, 빛은 입사각=반사각으로 그립니다. 실험 기구는 실제 모양(삼각플라스크·비커·주사기·유리관)으로 그려 사각형 하나로 대신하지 말고, 유리관·모세관 속 잉크·액체 기둥은 관 내경보다 얇게(관 벽을 뚫거나 밖으로 튀어나오지 않게), 힘 화살표는 물체 바깥 경계에서 시작·끝나 수치 라벨을 지나지 않게 합니다. 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
   }
 
   function openRefine(idx) {
