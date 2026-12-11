@@ -412,16 +412,42 @@ ${paraProperties}
 
   /* 문항 하나를 배치한다.
      ① 지금 단에 들어가면 그대로 → ② 다음 단·쪽 맨 위에서 들어가면 옮긴다
-     → ③ 답안 줄을 줄여(60%까지) 지금 단에 넣는다 → ④ 그래도 안 되면 그대로 두고 알린다 */
+     → ③ 답안 줄을 줄여(60%까지) 지금 단에 넣는다 → ④ 그래도 안 되면 그대로 두고 알린다
+     단, 지금 단이 비어 있으면(아직 문항이 하나도 안 들어갔다) 절대 넘기지 않고 그 단에서 시작한다.
+     그때 한 단보다 긴 문항은 가지문제(소문항) 경계에서만 다음 단/쪽으로 넘긴다. */
   function placeItem(it, g, o, planner, warnings) {
     const base = slotPlan(it);
     let plan = base;
     let h = itemHeight(it, g, Object.assign({}, o, { slots: plan }));
     let brk = null;
     if (planner.fits(h)) { planner.add(h); return { plan, brk, h }; }
-    // ② 다음 단·쪽으로
+
+    // ② 빈 단 — 무조건 이 단에서 시작한다.
+    //    1쪽 왼쪽 단은 문항배점 상자·안내문이 있어 자리가 좁지만, 그래도 1번 문항은 여기서 시작한다.
+    if (planner.usedNow() === 0) {
+      const lay = itemLayout(it, g, Object.assign({}, o, { slots: plan }));
+      const partBreaks = {};
+      let tailBreak = null;
+      planner.add(lay.lead);                     // 발문·그림·표는 이 단에서 시작
+      if (it.type === 'choice') {
+        const ch = (lay.parts || [])[0] || 0;
+        if (planner.fits(ch)) planner.add(ch);
+        else { tailBreak = planner.advance(); planner.add(ch); }
+      } else {
+        (lay.parts || []).forEach((ph, pi) => {
+          if (planner.fits(ph)) { planner.add(ph); return; }
+          partBreaks[pi] = planner.advance();    // 가지문제 경계에서만 넘긴다
+          planner.add(ph);
+        });
+      }
+      if (warnings) warnings.push(`${it.no}번 문항이 한 단보다 길어 가지문제 사이에서 단이 나뉩니다.`);
+      planner.add(lay.tail || 0);
+      return { plan, brk: null, h, partBreaks, tailBreak };
+    }
+
+    // ③ 다음 단·쪽으로
     const start = planner.save();
-    if (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800) {
+    if (planner.usedNow() > 0) {
       const b = planner.advance();
       if (planner.fits(h)) { planner.add(h); return { plan, brk: b, h }; }
     }
@@ -429,8 +455,8 @@ ${paraProperties}
     // ③ 답안 줄 줄이기 (지금 단)
     const fit = fitSlots(it, g, o, planner.capNow(), base);
     if (fit.h <= planner.capNow()) { planner.add(fit.h); return { plan: fit.slots, brk: null, h: fit.h }; }
-    // ③' 옮긴 자리에서 줄이기
-    if (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800) {
+    // ③' 옮긴 자리에서 줄이기 (빈 단이면 넘기지 않는다)
+    if (planner.usedNow() > 0) {
       const b = planner.advance();
       const fit2 = fitSlots(it, g, o, planner.capNow(), base);
       if (fit2.h <= planner.capNow()) { planner.add(fit2.h); return { plan: fit2.slots, brk: b, h: fit2.h }; }
@@ -527,9 +553,11 @@ ${paraProperties}
       const plan = placed.plan;
       if (JSON.stringify(plan) !== JSON.stringify(base)) warnings.push(`${it.no}번 문항을 한 단에 넣으려고 시험지 답안 줄을 줄였습니다(서답형 답안지에는 원래 줄 수대로 인쇄됩니다).`);
       let brk = placed.brk;
+      const partBreaks = placed.partBreaks || {};
       const firstOpt = {};
       if (brk === 'column') firstOpt.columnBreak = true;
       if (brk === 'page') firstOpt.pageBreak = true;
+      const breakOpt = (kind) => (kind === 'page' ? { pageBreak: true } : kind === 'column' ? { columnBreak: true } : {});
 
       const headRuns = [{ t: it.type === 'choice' ? `${it.no}. ` : `[서답형${it.no}] `, charPr: 1 }];
       headRuns.push({ t: keepUnit(it.stem || ''), charPr: 0 });
@@ -555,14 +583,14 @@ ${paraProperties}
           if (i) runs.push({ br: true, charPr: 5 });
           runs.push({ t: `${marks[i]} ${keepUnit(c)}`, charPr: 5 });
         });
-        if (runs.length) itemXml.push(p(runs, 4));
+        if (runs.length) itemXml.push(p(runs, 4, breakOpt(placed.tailBreak)));
       } else {
         (it.parts || []).forEach((part, pi) => {
           const runs = [{ t: `${part.label}. ${keepUnit(part.question)}`, charPr: 5 }];
           if (part.points != null && part.points !== '') runs.push({ t: ` [${fmtPts(part.points)}점]`, charPr: 3 });
-          // 가지문제 사이는 한 줄(1칸) 띄운다
+          // 가지문제 사이는 한 줄(1칸) 띄우고, 넘치는 가지문제는 그 질문 문단에서 다음 단/쪽을 연다
           if (pi) itemXml.push(p([{ t: ' ', charPr: 5 }], 2));
-          itemXml.push(p(runs, 3));
+          itemXml.push(p(runs, 3, breakOpt(partBreaks[pi])));
           const slots = (plan && plan[pi]) || SEM.slotLines(part);
           slots.forEach(slot => {
             itemXml.push(p([{ t: `• ${slot.label}:`, charPr: 5 }], 7));
@@ -1454,8 +1482,8 @@ ${paraProperties}
         let placedWhole = false;
         if (planner.fits(lay.total)) {
           planner.add(lay.total); placedWhole = true;
-        } else if (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800) {
-          // 다음 단·쪽 맨 위에서 통째로 들어가면 옮긴다
+        } else if (planner.usedNow() > 0) {
+          // 다음 단·쪽 맨 위에서 통째로 들어가면 옮긴다 (지금 단이 비어 있으면 넘기지 않는다)
           const b = planner.advance();
           if (planner.fits(lay.total)) { brk = b; planner.add(lay.total); placedWhole = true; }
         }
@@ -1465,7 +1493,7 @@ ${paraProperties}
           const fit = fitSlots(it, geo, fill, planner.capNow(), base);
           if (fit.h <= planner.capNow()) { plan = fit.slots; lay = itemLayout(it, geo, Object.assign({}, fill, { slots: plan })); planner.add(lay.total); placedWhole = true; }
         }
-        if (!placedWhole && (planner.usedNow() > 0 || planner.nextCap() > planner.capNow() + 800)) {
+        if (!placedWhole && planner.usedNow() > 0) {
           planner.restore(start);
           const b = planner.advance();
           const fit = fitSlots(it, geo, fill, planner.capNow(), base);

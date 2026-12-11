@@ -1437,8 +1437,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       const last = groups[groups.length - 1];
       const sameItem = last && !b.full && !last.full && b.no != null && last.no != null &&
         last.no === b.no && !tallItems.has(b.no);
-      if (sameItem) { last.els.push(b.el); last.h += b.h + GAP; }
-      else groups.push({ els: [b.el], h: b.h, no: b.no, full: b.full });
+      if (sameItem) { last.els.push(b.el); last.hs.push(b.h + GAP); last.h += b.h + GAP; }
+      else groups.push({ els: [b.el], hs: [b.h + GAP], h: b.h, no: b.no, full: b.full });
     });
     const pages = [];
     let cur = { cols: [[], []], full: [] }, col = 0, used = 0, pageIdx = 0;
@@ -1447,6 +1447,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       pages.push(cur); cur = { cols: [[], []], full: [] };
       col = 0; used = 0; pageIdx++;
     };
+    const nextCol = () => { col++; used = 0; if (col > 1) flush(); };
     groups.forEach((b) => {
       if (b.full) {
         if (cur.cols[0].length || cur.cols[1].length || cur.full.length) flush();
@@ -1456,9 +1457,18 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
         return;
       }
       const h = b.h + GAP;
-      if (used + h > capFor() && (used > 0 || (pageIdx === 0 && col === 0 && h <= normalCap))) {
-        col++; used = 0;
-        if (col > 1) flush();
+      // 지금 단에 안 들어가면 다음 단/쪽으로 — 단, 지금 단이 비어 있으면 절대 넘기지 않는다.
+      // (1쪽 왼쪽 단은 문항배점 상자·안내문 뒤라 좁아도 1번 문항이 여기서 시작해야 한다)
+      if (used + h > capFor() && used > 0) nextCol();
+      if (used + h > capFor()) {
+        // 빈 단에서 시작하는 긴 문항 — 조각(발문·그림·표·가지문제) 경계에서만 단을 넘긴다
+        b.els.forEach((el, k) => {
+          const hh = (b.hs && b.hs[k]) || (h / b.els.length);
+          if (used > 0 && used + hh > capFor()) nextCol();
+          cur.cols[col].push(el);
+          used += hh;
+        });
+        return;
       }
       b.els.forEach(el => cur.cols[col].push(el));
       used += h;
