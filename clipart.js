@@ -295,6 +295,109 @@
       label(34, 172, '0', 10));
   }
 
+  /* 13. 힘의 평형 — 수평면 위 2 kg 상자를 양쪽에서 미는 힘 --------------- */
+  function forceBalance() {
+    const id = 'fb';
+    return frame(380, 170,
+      marker(id) +
+      `<line x1="20" y1="140" x2="360" y2="140" stroke="${K}" stroke-width="2.4"/>` +
+      Array.from({ length: 16 }, (_, i) => `<line x1="${28 + i * 21}" y1="140" x2="${18 + i * 21}" y2="152" stroke="${K}" stroke-width="1.1"/>`).join('') +
+      // 상자 — 수치 라벨은 상자 안, 화살표는 상자 바깥 경계에서 끝난다
+      `<rect x="150" y="88" width="80" height="52" fill="#fff" stroke="${K}" stroke-width="2.2"/>` +
+      label(190, 121, '2 kg', 12.5, 'text-anchor="middle"') +
+      // A가 미는 힘 (왼쪽 → 오른쪽, 상자 왼쪽 면에서 끝)
+      `<line x1="104" y1="114" x2="147" y2="114" stroke="${K}" stroke-width="2.4" ${AR(id)}/>` +
+      label(42, 103, 'A : 10 N', 12) +
+      // B가 미는 힘 (오른쪽 → 왼쪽, 상자 오른쪽 면에서 끝)
+      `<line x1="276" y1="114" x2="233" y2="114" stroke="${K}" stroke-width="2.4" ${AR(id)}/>` +
+      label(282, 103, 'B : 10 N', 12) +
+      label(22, 164, '(옆에서 본 모습)', 10));
+  }
+
+  /* 14. 부력 — 공기 중 4 N, 물속 3 N -------------------------------- */
+  function buoyancy() {
+    const id = 'by';
+    const scale = (x, reading, objTop) =>
+      `<line x1="${x - 17}" y1="8" x2="${x - 17}" y2="22" stroke="${K}" stroke-width="2"/>` +
+      `<rect x="${x - 34}" y="22" width="34" height="52" rx="3" fill="#fff" stroke="${K}" stroke-width="1.9"/>` +
+      `<line x1="${x - 30}" y1="36" x2="${x - 4}" y2="36" stroke="${K}" stroke-width="1"/>` +
+      `<line x1="${x - 30}" y1="46" x2="${x - 4}" y2="46" stroke="${K}" stroke-width="1"/>` +
+      `<line x1="${x - 30}" y1="56" x2="${x - 4}" y2="56" stroke="${K}" stroke-width="1"/>` +
+      `<line x1="${x - 17}" y1="74" x2="${x - 17}" y2="80" stroke="${K}" stroke-width="1.6"/>` +
+      `<line x1="${x - 17}" y1="80" x2="${x - 17}" y2="${objTop}" stroke="${K}" stroke-width="1.4"/>` +
+      `<text x="${x + 6}" y="52" font-size="12" fill="${K}">${reading}</text>`;
+    return frame(380, 218,
+      scale(84, '4 N', 104) +
+      `<rect x="45" y="104" width="44" height="34" fill="#fff" stroke="${K}" stroke-width="2"/>` +
+      label(67, 126, '물체', 11, 'text-anchor="middle"') +
+      label(60, 168, '공기 중', 11.5, 'text-anchor="middle"') +
+      // 물속
+      `<path d="M212,98 L212,196 L352,196 L352,98" fill="none" stroke="${K}" stroke-width="2.2"/>` +
+      `<path d="M214,120 q9,-5 18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0" fill="none" stroke="${K}" stroke-width="1.3"/>` +
+      `<path d="M214,148 q9,-5 18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0" fill="none" stroke="${K}" stroke-width="0.8" stroke-dasharray="4 6"/>` +
+      scale(262, '3 N', 134) +
+      `<rect x="223" y="128" width="44" height="34" fill="#fff" stroke="${K}" stroke-width="2"/>` +
+      label(245, 150, '물체', 11, 'text-anchor="middle"') +
+      label(224, 190, '물', 11.5) +
+      label(282, 214, '물속', 11.5, 'text-anchor="middle"'));
+  }
+
+  /* 15. 보일 법칙 — 주사기(끝을 막고 피스톤을 누름) ------------------ */
+  function boyleSyringe() {
+    const id = 'bs';
+    return frame(380, 150,
+      marker(id) +
+      // 통
+      `<rect x="88" y="44" width="162" height="60" fill="#fff" stroke="${K}" stroke-width="2.1"/>` +
+      // 끝 막힌 노즐
+      `<rect x="70" y="62" width="18" height="24" fill="#fff" stroke="${K}" stroke-width="1.9"/>` +
+      `<rect x="56" y="70" width="14" height="8" fill="#fff" stroke="${K}" stroke-width="1.9"/>` +
+      // 기체 입자
+      [[112, 60], [128, 78], [142, 56], [158, 88], [168, 66], [186, 92], [200, 58], [214, 82], [232, 70], [150, 74]]
+        .map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="2.5" fill="${K}"/>`).join('') +
+      // 피스톤
+      `<rect x="248" y="56" width="12" height="36" fill="#fff" stroke="${K}" stroke-width="2"/>` +
+      `<rect x="260" y="66" width="52" height="16" fill="#fff" stroke="${K}" stroke-width="1.8"/>` +
+      `<rect x="312" y="46" width="10" height="56" fill="#fff" stroke="${K}" stroke-width="2"/>` +
+      // 누르는 방향
+      `<line x1="336" y1="74" x2="370" y2="74" stroke="${K}" stroke-width="2.4" ${AR(id)}/>` +
+      label(336, 100, '누름', 11) +
+      // 라벨 (도형 바깥)
+      label(168, 30, '기체', 11.5, 'text-anchor="middle"') +
+      `<line x1="168" y1="34" x2="168" y2="44" stroke="${K}" stroke-width="0.9"/>` +
+      label(238, 130, '피스톤', 11.5) +
+      `<line x1="250" y1="124" x2="254" y2="94" stroke="${K}" stroke-width="0.9"/>` +
+      label(40, 108, '끝을 막음', 11, 'text-anchor="middle"'));
+  }
+
+  /* 16. 샤를 법칙 — 삼각플라스크 + 유리관 + 잉크 방울 + 따뜻한 물 ------ */
+  function charlesFlask() {
+    const id = 'cf';
+    return frame(380, 218,
+      // 수조와 따뜻한 물
+      `<path d="M92,92 L92,200 L300,200 L300,92" fill="none" stroke="${K}" stroke-width="2.2"/>` +
+      `<path d="M94,120 q9,-5 18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0" fill="none" stroke="${K}" stroke-width="1.3"/>` +
+      `<path d="M94,150 q9,-5 18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0 t18,0" fill="none" stroke="${K}" stroke-width="0.8" stroke-dasharray="4 6"/>` +
+      label(97, 112, '따뜻한 물', 11.5) +
+      // 삼각플라스크
+      `<rect x="172" y="60" width="28" height="36" fill="#fff" stroke="${K}" stroke-width="2"/>` +
+      `<path d="M172,96 L144,176 Q144,186 154,186 L218,186 Q228,186 228,176 L200,96 Z" fill="#fff" stroke="${K}" stroke-width="2.1"/>` +
+      // 고무마개 + 유리관
+      `<rect x="166" y="48" width="40" height="14" fill="#fff" stroke="${K}" stroke-width="1.9"/>` +
+      `<path d="M186,48 L186,24 L314,24" fill="none" stroke="${K}" stroke-width="2.1"/>` +
+      // 잉크 방울
+      `<rect x="258" y="20" width="9" height="9" fill="${K}"/>` +
+      // 라벨 (모두 도형 바깥)
+      label(196, 12, '유리관', 11.5) +
+      `<line x1="212" y1="14" x2="226" y2="24" stroke="${K}" stroke-width="0.9"/>` +
+      label(238, 56, '잉크 방울', 11) +
+      `<line x1="266" y1="50" x2="263" y2="31" stroke="${K}" stroke-width="0.9"/>` +
+      label(32, 132, '플라스크', 11) +
+      `<line x1="78" y1="136" x2="146" y2="156" stroke="${K}" stroke-width="0.9"/>` +
+      label(310, 152, '수조', 11.5) +
+      `<line x1="306" y1="156" x2="298" y2="160" stroke="${K}" stroke-width="0.9"/>`);
+  }
+
   const LIST = [
     { id: 'spring-scale', name: '용수철저울 + 추', group: '힘', svg: springScale },
     { id: 'block-force', name: '수평면 나무도막 + 힘 화살표', group: '힘', svg: blockForce },
@@ -307,8 +410,33 @@
     { id: 'circuit-series', name: '직렬 회로', group: '전기', svg: series },
     { id: 'circuit-parallel', name: '병렬 회로', group: '전기', svg: parallel },
     { id: 'pulley', name: '도르래', group: '힘', svg: pulley },
-    { id: 'graph-axes', name: '속력-시간 그래프 틀', group: '운동', svg: graphAxes }
+    { id: 'graph-axes', name: '속력-시간 그래프 틀', group: '운동', svg: graphAxes },
+    { id: 'force-balance', name: '힘의 평형 (2 kg 상자·양쪽 힘)', group: '힘', svg: forceBalance },
+    { id: 'buoyancy', name: '부력 (공기 중·물속 용수철저울)', group: '힘', svg: buoyancy },
+    { id: 'boyle-syringe', name: '보일 법칙 (주사기·피스톤)', group: '기체', svg: boyleSyringe },
+    { id: 'charles-flask', name: '샤를 법칙 (삼각플라스크·유리관·잉크 방울)', group: '기체', svg: charlesFlask }
   ].map(c => ({ id: c.id, name: c.name, group: c.group, svg: c.svg() }));
+
+  /* 발문 문장으로 맞는 클립아트를 찾는다 — 지문에 나온 실험 기구와 그림을 맞추는 데 쓴다 */
+  const MATCH = [
+    { id: 'charles-flask', re: /삼각\s*플라스크|잉크\s*방울|샤를|유리관/ },
+    { id: 'boyle-syringe', re: /주사기|피스톤|보일|기체의\s*압력과\s*부피/ },
+    { id: 'buoyancy', re: /부력|물속|물에\s*(담|넣|잠)|용수철\s*저울/ },
+    { id: 'force-balance', re: /힘의\s*평형|양쪽에서|미는\s*힘|당기는\s*힘|알짜힘/ },
+    { id: 'incline-block', re: /빗면/ },
+    { id: 'convex-lens', re: /볼록\s*렌즈/ },
+    { id: 'prism', re: /프리즘|분산/ },
+    { id: 'circuit-series', re: /직렬/ },
+    { id: 'circuit-parallel', re: /병렬/ },
+    { id: 'pulley', re: /도르래/ },
+    { id: 'bimetal', re: /바이메탈/ },
+    { id: 'convection', re: /대류|난로|에어컨/ }
+  ];
+  window.matchClipart = function (text) {
+    const s = String(text || '');
+    const hit = MATCH.find(m => m.re.test(s));
+    return hit ? LIST.find(c => c.id === hit.id) || null : null;
+  };
 
   window.SVG_CLIPARTS = LIST;
   window.getClipart = (id) => LIST.find(c => c.id === id) || null;

@@ -476,6 +476,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
    · 라벨은 고딕(맑은 고딕/Noto Sans) 계열 10~13, 한국어로 씁니다. 글자끼리, 글자와 도형·선은 최소 8px 이상 떨어뜨려 겹치지 않게 하고, 화살표 끝·교점 위에는 글자를 두지 않습니다.
    · 힘은 물체에 닿는 작용점에서 화살표로 표시하고 '힘 이름 + 크기 + 단위'(예: 마찰력 20 N)를 함께 적으며, 화살표 방향은 물체가 실제로 밀리거나 당겨지는 방향과 맞춥니다.
    · 과학적으로 틀리면 안 됩니다: 전기 회로는 전지·전구·도선이 끊김 없이 닫힌 고리(폐곡선)로 이어지고 +극·-극과 전류 방향이 맞아야 합니다. 빛은 직진하고 거울에서는 입사각과 반사각이 같게 그립니다. 용수철저울·비커·빗면·도르래는 실제 모양을 단순화해 그리고 눈금·단위·기호를 빠뜨리지 않습니다.
+   · 실험 기구는 실제 모양으로 그립니다 — 삼각플라스크(목이 좁고 아래가 넓은 삼각형 몸통 + 고무마개), 비커·수조(위가 열린 통, 물 표면은 물결선, 바닥은 필요할 때 빗금), 주사기(원통 + 피스톤 + 끝을 막은 노즐), 유리관(가는 관), 잉크 방울(관 속의 작은 먹점), 수평면(바닥선 + 빗금). 기구를 사각형 하나로 대신하지 마세요.
+   · 수치 라벨(예: 2 kg)은 물체 안이나 바로 위 한 곳에만 두고, 힘 화살표는 물체의 바깥 경계에서 시작하거나 경계에서 끝나게 그립니다. 화살표·지시선이 라벨 글자를 지나가면 안 됩니다(겹치면 라벨을 도형 밖으로 옮기세요).
    · 그림 속 수치·단위는 발문·보기와 어긋나면 안 됩니다.
    · 그림이 필요 없으면 diagram을 null로 둡니다.
 7. 과학적 정확성: 단위(N, kg, m, cm, N/kg 등)와 계산을 검산하고, 질량과 무게를 구분합니다. 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다(LaTeX $...$ 금지).
@@ -584,6 +586,11 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       }
       o.difficulty = it.difficulty || '중';
       o.evalElement = it.evalElement || '';
+      // 발문이 그림을 가리키는데 diagram이 비어 있으면, 지문의 실험 기구와 맞는 클립아트를 넣는다
+      if (!o.diagram && o.type === 'essay' && /그림/.test(String(o.stem || '')) && typeof window.matchClipart === 'function') {
+        const clip = window.matchClipart(`${o.stem} ${(o.parts || []).map(p => p.question || '').join(' ')}`);
+        if (clip) { o.diagram = clip.svg; o.autoClip = clip.name; }
+      }
       items.push(o);
     });
     exam.items = items;
@@ -877,7 +884,9 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       cssvar: 'CSS 변수(var(--…)) 색을 썼습니다 — 한글 파일에서 선이 사라집니다. #111111로 바꾸세요.',
       textOverlap: '그림의 글자 라벨이 서로 겹칩니다. 라벨 위치·크기를 조정하세요.',
       outside: '그림 일부가 viewBox 밖으로 나가 잘립니다. viewBox를 넓히거나 안쪽으로 옮기세요.',
-      empty: '그림에 도형·글자가 하나도 없습니다(빈 그림). diagram을 다시 채우세요.'
+      empty: '그림에 도형·글자가 하나도 없습니다(빈 그림). diagram을 다시 채우세요.',
+      textLine: '그림의 글자 위로 선·화살표가 지나갑니다. 화살표는 물체 바깥 경계에서 시작·끝나게 하고 라벨은 도형 밖으로 빼세요.',
+      boxOnly: '그림이 사각형과 글자뿐입니다 — 실험 기구를 네모 하나로 대신한 그림입니다. 클립아트(삼각플라스크·주사기·수조)로 바꾸거나 기구 모양을 그리세요.'
     };
     items.forEach(it => {
       const stem = String(it.stem || '');
@@ -1001,6 +1010,28 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     return null;
   }
 
+
+  /* 그림 속 글자 뒤에 흰 테두리(paint-order)를 깔아, 화살표·선이 글자를 지나도 글자가 묻히지 않게 한다.
+     "2 kg" 위로 힘 화살표가 겹치는 문제를 어떤 SVG가 들어와도 막는 안전장치. */
+  function applyTextHalo(svgEl) {
+    const texts = Array.from(svgEl.querySelectorAll('text'));
+    texts.forEach(t => {
+      if (t.getAttribute('data-halo') === '1') return;
+      const fs = parseFloat(t.getAttribute('font-size') || '') || parseFloat((svgEl.getAttribute('font-size') || '')) || 11;
+      const stroke = String(t.getAttribute('stroke') || '').toLowerCase();
+      const painted = stroke && stroke !== 'none';
+      t.setAttribute('data-halo', '1');
+      if (!painted) {
+        t.setAttribute('stroke', '#ffffff');
+        t.setAttribute('stroke-width', String(Math.max(2.6, Math.round(fs * 0.28 * 10) / 10)));
+        t.setAttribute('stroke-linejoin', 'round');
+        t.setAttribute('stroke-linecap', 'round');
+        t.setAttribute('paint-order', 'stroke');
+      }
+      if (!t.getAttribute('fill') && !/fill\s*=/.test(t.getAttribute('style') || '')) t.setAttribute('fill', '#111111');
+    });
+  }
+
   const DROP_TAGS = ['script', 'foreignobject', 'iframe', 'image', 'animate', 'set', 'audio', 'video'];
 
   function svgInfo(raw, opts) {
@@ -1038,6 +1069,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
         });
       };
       copyChildren(root, out);
+      applyTextHalo(out);
 
       const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : 0; };
       if (!out.getAttribute('viewBox')) {
@@ -1064,6 +1096,27 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     }
   }
 
+
+  /* 선분이 글자 상자(약간 부풀린)를 지나가는지 */
+  function segCrossRect(x1, y1, x2, y2, r, pad) {
+    const p = pad == null ? 1 : pad;
+    const x0 = r.x - p, y0 = r.y - p, x3 = r.x + r.w + p, y3 = r.y + r.h + p;
+    if ((x1 < x0 && x2 < x0) || (x1 > x3 && x2 > x3) || (y1 < y0 && y2 < y0) || (y1 > y3 && y2 > y3)) return false;
+    const inside = (x, y) => x >= x0 && x <= x3 && y >= y0 && y <= y3;
+    // 지시선은 라벨에 닿는 것이 정상 — 한 끝이 글자 상자 안이면 '지나간 것'으로 보지 않는다
+    if (inside(x1, y1) || inside(x2, y2)) return false;
+    // 짧은 지시선(20px 미만)은 라벨과 붙어 있는 것으로 본다
+    if (Math.hypot(x2 - x1, y2 - y1) < 20) return false;
+    const seg = (ax, ay, bx, by) => {
+      const d = (bx - ax) * (y2 - y1) - (by - ay) * (x2 - x1);
+      if (!d) return false;
+      const t = ((x1 - ax) * (y2 - y1) - (y1 - ay) * (x2 - x1)) / d;
+      const u = ((x1 - ax) * (by - ay) - (y1 - ay) * (bx - ax)) / d;
+      return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+    };
+    return seg(x0, y0, x3, y0) || seg(x3, y0, x3, y3) || seg(x3, y3, x0, y3) || seg(x0, y3, x0, y0);
+  }
+
   /* 그림의 시각적 오류 검수: 글자 겹침 · viewBox 이탈 · 도형 없음 */
   function svgMeasure(svgEl) {
     const out = [];
@@ -1088,6 +1141,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
       const draw = Array.from(clone.querySelectorAll('path,line,rect,circle,ellipse,polygon,polyline,text'));
       if (!draw.length) out.push('empty');
       const boxes = [];
+      const shapes = [];
       draw.forEach(el => {
         const g = el.getBoundingClientRect();
         const b = toUser(g);
@@ -1096,8 +1150,33 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
           const x2 = vb[0] + vb[2], y2 = vb[1] + vb[3];
           if (b.x < vb[0] - 3 || b.y < vb[1] - 3 || b.x + b.w > x2 + 3 || b.y + b.h > y2 + 3) out.push('outside');
         }
-        if (el.tagName.toLowerCase() === 'text') boxes.push(b);
+        const tag = el.tagName.toLowerCase();
+        if (tag === 'text') boxes.push(b);
+        else shapes.push({ el, b });
       });
+      // 글자 위로 선·화살표가 지나가는지 — 발문의 수치 라벨("2 kg")이 화살표에 가리는 문제
+      boxes.forEach(tb => {
+        const cx = tb.x + tb.w / 2, cy = tb.y + tb.h / 2;
+        for (const sh of shapes) {
+          const tag = sh.el.tagName.toLowerCase();
+          if (tag !== 'line' && tag !== 'path' && tag !== 'polyline' && tag !== 'polygon') continue;
+          if (sh.b.x > tb.x + tb.w || sh.b.x + sh.b.w < tb.x || sh.b.y > tb.y + tb.h || sh.b.y + sh.b.h < tb.y) continue;
+          if (tag === 'line') {
+            const x1 = parseFloat(sh.el.getAttribute('x1') || 0), y1 = parseFloat(sh.el.getAttribute('y1') || 0);
+            const x2 = parseFloat(sh.el.getAttribute('x2') || 0), y2 = parseFloat(sh.el.getAttribute('y2') || 0);
+            if (segCrossRect(x1, y1, x2, y2, tb)) { out.push('textLine'); break; }
+          } else if (tag === 'polyline' || tag === 'polygon') {
+            const pts = (sh.el.getAttribute('points') || '').trim().split(/[\s,]+/).map(Number);
+            for (let i = 0; i + 3 < pts.length; i += 2) {
+              if (segCrossRect(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], tb)) { out.push('textLine'); break; }
+            }
+            if (out[out.length - 1] === 'textLine') break;
+          }
+        }
+      });
+      // 사각형·글자만 있는 그림 = 기구를 네모 하나로 대신한 그림
+      const kinds = new Set(shapes.map(sh => sh.el.tagName.toLowerCase()));
+      if (shapes.length && !['line', 'path', 'polyline', 'polygon', 'circle', 'ellipse'].some(k => kinds.has(k))) out.push('boxOnly');
       // 글자 라벨끼리 겹치는지 (작은 쪽 면적의 25% 이상 겹칠 때)
       for (let i = 0; i < boxes.length; i++) {
         for (let j = i + 1; j < boxes.length; j++) {
@@ -2570,7 +2649,7 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
     return lines.join('\n');
   }
   function buildItemPrompt(it, req) {
-    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트를 문항(발문·보기·소문항)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 2, 이유·설명 5, 복잡한 풀이·계산 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다 — 색은 #111111과 흰 배경만 쓰고 currentColor·var(--…)는 금지, stroke·fill은 요소마다 직접 적고, viewBox 사방 15px 안쪽에 그리고, 글자끼리·글자와 선은 8px 이상 떨어뜨립니다. 회로는 닫힌 고리로, 힘은 작용점에서 방향에 맞게, 빛은 입사각=반사각으로 그립니다. 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
+    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트를 문항(발문·보기·소문항)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 2, 이유·설명 5, 복잡한 풀이·계산 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평 스타일 흑백 선화 SVG를 넣습니다 — 색은 #111111과 흰 배경만 쓰고 currentColor·var(--…)는 금지, stroke·fill은 요소마다 직접 적고, viewBox 사방 15px 안쪽에 그리고, 글자끼리·글자와 선은 8px 이상 떨어뜨립니다. 회로는 닫힌 고리로, 힘은 작용점에서 방향에 맞게, 빛은 입사각=반사각으로 그립니다. 실험 기구는 실제 모양(삼각플라스크·비커·주사기·유리관)으로 그려 사각형 하나로 대신하지 말고, 힘 화살표는 물체 바깥 경계에서 시작·끝나 수치 라벨을 지나지 않게 합니다. 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
   }
 
   function openRefine(idx) {

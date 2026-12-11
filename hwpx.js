@@ -16,6 +16,8 @@
 
   let pid = 0;
   const nextId = () => ++pid;
+  /* 가지문제(1-1. 등) 내어쓰기 폭 — '1-1. ' 네 글자 폭(9.5pt 기준) */
+  const HANG = 1560;
 
   /* ---------- header.xml ---------- */
   function headerXml() {
@@ -61,19 +63,19 @@
       cp(8, 1200, { bold: true }) +
       `</hh:charProperties>`;
 
-    const pp = (id, align, ls, prev = 0, next = 0, indent = 0, keep = 0, border = 1) => `<hh:paraPr id="${id}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">
+    const pp = (id, align, ls, prev = 0, next = 0, indent = 0, keep = 0, border = 1, left = 0, keepLines = 0) => `<hh:paraPr id="${id}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">
       <hh:align horizontal="${align}" vertical="BASELINE"/>
       <hh:heading type="NONE" idRef="0" level="0"/>
-      <hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="${keep}" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>
+      <hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="${keep}" keepLines="${keepLines}" pageBreakBefore="0" lineWrap="BREAK"/>
       <hh:autoSpacing eAsianEng="0" eAsianNum="0"/>
-      <hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar"><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:case>
-      <hp:default><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="0" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:default></hp:switch>
+      <hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar"><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="${left}" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:case>
+      <hp:default><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="${left}" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:default></hp:switch>
       <hh:border borderFillIDRef="${border}" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>`;
-    const paraProperties = `<hh:paraProperties itemCnt="21">` +
-      pp(0, 'JUSTIFY', 150, 0, 0, 0) +   // 본문
+    const paraProperties = `<hh:paraProperties itemCnt="23">` +
+      pp(0, 'JUSTIFY', 150, 0, 0, 0, 0, 1, 0, 1) +   // 본문(문단이 단·쪽 경계에서 쪼개지지 않게)
       pp(1, 'CENTER', 150, 0, 0, 0) +    // 가운데
       pp(2, 'LEFT', 150, 0, 0, 0) +      // 왼쪽
-      pp(3, 'LEFT', 150, 60, 30, 600) +  // 소문항
+      pp(3, 'LEFT', 150, 60, 30, 600, 0, 1, 0, 1) +  // 소문항
       pp(4, 'JUSTIFY', 140, 40, 40, 0) + // 선택지
       pp(5, 'RIGHT', 140, 0, 0, 0) +
       pp(6, 'CENTER', 150, 300, 200, 0) +// 제목
@@ -81,8 +83,8 @@
       pp(8, 'LEFT', 140, 40, 0, 0) +
       pp(9, 'CENTER', 130, 0, 0, 0) +    // 꼬리말 쪽번호
       pp(10, 'LEFT', 130, 0, 0, 0) +     // 꼬리말 저작권
-      pp(11, 'JUSTIFY', 150, 0, 0, 0, 1) +   // 문항 머리(다음 문단과 붙임)
-      pp(12, 'LEFT', 150, 60, 30, 600, 1) +  // 소문항(붙임)
+      pp(11, 'JUSTIFY', 150, 0, 0, 0, 1, 1, 0, 1) +   // 문항 머리(다음 문단과 붙임·줄 유지)
+      pp(12, 'LEFT', 150, 60, 30, 600, 1, 1, 0, 1) +  // 소문항(붙임·줄 유지)
       pp(13, 'LEFT', 150, 0, 0, 900, 1) +    // 답안칸(붙임)
       pp(14, 'JUSTIFY', 140, 40, 40, 0, 1) +  // 선택지(붙임)
       pp(15, 'CENTER', 150, 0, 0, 0, 1) +    // 도식(붙임)
@@ -91,6 +93,8 @@
       pp(18, 'LEFT', 180, 30, 0, 900, 1, 6) +   // 답안 필기 줄(다음 문단과 붙임)
       pp(19, 'LEFT', 180, 30, 0, 0, 0, 6) +     // 답안지 표 안 필기 줄(칸 너비 전체)
       pp(20, 'LEFT', 60, 0, 0, 0, 0, 1) +       // 답안지 표 칸 문단(줄 간격 좁게 — 칸 높이는 표가 정한다)
+      pp(21, 'LEFT', 150, 60, 30, -HANG, 1, 1, HANG, 1) +   // 소문항 내어쓰기(다음 문단과 붙임) — 다음 줄이 본문 시작 위치
+      pp(22, 'LEFT', 150, 60, 30, -HANG, 0, 1, HANG, 1) +   // 소문항 내어쓰기
       `</hh:paraProperties>`;
 
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
@@ -151,7 +155,13 @@ ${paraProperties}
       `</hp:subList></hp:footer>`;
   }
 
-  const colCtrl = (count) => `<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="${count}" sameSz="1" sameGap="${GAP}"/></hp:ctrl>`;
+  const COL_LINE = '<hp:colLine type="SOLID" width="0.12 mm" color="#333333"/>';
+  const colCtrl = (count) => `<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="${count}" sameSz="1" sameGap="${GAP}">${count > 1 ? COL_LINE : ''}</hp:colPr></hp:ctrl>`;
+  /* 2단 이상 colPr에는 항상 단 구분선(colLine)을 넣는다 — 페이지 바닥까지 이어지게 */
+  const withColLine = (xml) => String(xml || '').replace(/<hp:colPr\b([^>]*?)\/>/g, (m, attrs) => {
+    const n = Number((attrs.match(/colCount="(\d+)"/) || [])[1] || 1);
+    return n > 1 ? `<hp:colPr${attrs}>${COL_LINE}</hp:colPr>` : m;
+  });
 
   /* 표: rows = [[{text, span, rowSpan, charPr, paraPr, fill}|null, ...], ...]
      null = 바로 위 칸(rowSpan)이 덮은 자리 → 칸 없이 열만 넘긴다 */
@@ -228,7 +238,15 @@ ${paraProperties}
   }
 
   async function rasterize(svg, targetW) {
-    const clean = padViewBox(sanitizeSvgPaint(svg));
+    /* 앱의 SVG 정리기(sanitize)를 거쳐 굽는다 — 글자 흰 테두리(겹침 방지)도 여기서 함께 들어간다 */
+    let src = svg;
+    try {
+      if (window.SEMSvg && window.SEMSvg.info) {
+        const info = window.SEMSvg.info(svg);
+        if (info && info.ok && info.svg) src = info.svg;
+      }
+    } catch (e) { /* 정리기가 없으면 원본 그대로 */ }
+    const clean = padViewBox(sanitizeSvgPaint(src));
     const blob = new Blob([clean], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     try {
@@ -388,8 +406,9 @@ ${paraProperties}
     }
     const tail = g.lineH * H_ITEM_GAP;                    // 다음 문항과 1줄
     const total = lead + parts.reduce((a, b) => a + b, 0) + tail;
-    /* 추정치는 한/글 실측보다 조금 높게 나온다(0.97 보정) */
-    return { lead: Math.round(lead * 0.97), parts: parts.map(x => Math.round(x * 0.97)), total: Math.round(total * 0.97), tail: Math.round(tail) };
+    /* 한/글 실측과 맞춘 보정 — 내어쓰기·답안 줄이 늘어 실제가 더 길어지므로 여유를 둔다 */
+    const F = 1.0;
+    return { lead: Math.round(lead * F), parts: parts.map(x => Math.round(x * F)), total: Math.round(total * F), tail: Math.round(tail) };
   }
 
   const itemHeight = (it, g, o = {}) => itemLayout(it, g, o).total;
@@ -411,82 +430,205 @@ ${paraProperties}
   }
 
   /* 문항 하나를 배치한다.
-     ① 지금 단에 들어가면 그대로 → ② 다음 단·쪽 맨 위에서 들어가면 옮긴다
-     → ③ 답안 줄을 줄여(60%까지) 지금 단에 넣는다 → ④ 그래도 안 되면 그대로 두고 알린다
-     단, 지금 단이 비어 있으면(아직 문항이 하나도 안 들어갔다) 절대 넘기지 않고 그 단에서 시작한다.
-     그때 한 단보다 긴 문항은 가지문제(소문항) 경계에서만 다음 단/쪽으로 넘긴다. */
-  function placeItem(it, g, o, planner, warnings) {
-    const base = slotPlan(it);
-    let plan = base;
-    let h = itemHeight(it, g, Object.assign({}, o, { slots: plan }));
+     규칙
+     ① 새 문항은 왼쪽/오른쪽 단의 맨 위에서 시작한다.
+        다만 앞 문항과 이 문항이 모두 짧아 한 단에 두 개가 넉넉히 들어가면 같은 단 중간에 이어 쓴다.
+     ② 지금 단에 다 들어가지 못하면 다음 단·쪽 맨 위로 옮긴다.
+     ③ 옮긴 자리에서도 크면 답안 줄을 줄여(60%까지) 넣어 본다.
+     ④ 한 단보다 긴 문항은 가지문제(소문항) 경계에서만 다음 단/쪽으로 넘긴다. */
+  function placeItem(it, g, o, planner, warnings, base) {
+    base = base || slotPlan(it);
+    const full = itemHeight(it, g, Object.assign({}, o, { slots: base }));
+    const startPos = planner.pos;
     let brk = null;
-    if (planner.fits(h)) { planner.add(h); return { plan, brk, h }; }
 
-    // ② 빈 단 — 무조건 이 단에서 시작한다.
-    //    1쪽 왼쪽 단은 문항배점 상자·안내문이 있어 자리가 좁지만, 그래도 1번 문항은 여기서 시작한다.
-    if (planner.usedNow() === 0) {
-      const lay = itemLayout(it, g, Object.assign({}, o, { slots: plan }));
-      const partBreaks = {};
-      let tailBreak = null;
-      planner.add(lay.lead);                     // 발문·그림·표는 이 단에서 시작
-      if (it.type === 'choice') {
-        const ch = (lay.parts || [])[0] || 0;
-        if (planner.fits(ch)) planner.add(ch);
-        else { tailBreak = planner.advance(); planner.add(ch); }
-      } else {
-        (lay.parts || []).forEach((ph, pi) => {
-          if (planner.fits(ph)) { planner.add(ph); return; }
-          partBreaks[pi] = planner.advance();    // 가지문제 경계에서만 넘긴다
-          planner.add(ph);
-        });
+    // ① 단 맨 위에서 시작 (짧은 두 문항만 같은 단에 이어 씀)
+    if (planner.usedNow() > 0 && !planner.shortPair(full)) brk = planner.advance();
+    const allCols = () => { const m = {}; (it.parts || []).forEach((_, pi) => { m[pi] = planner.pos.col; }); return m; };
+    if (planner.fits(full)) { planner.add(full); planner.itemDone(full); return { plan: base, brk, h: full, partCols: allCols(), startPos, endPos: planner.pos }; }
+
+    // ③ 답안 줄을 줄여 지금 단에 (가지문제가 둘 이상이면 줄이지 않고 가지문제 경계에서 나눈다)
+    const canTrim = (it.parts || []).length <= 1;
+    if (canTrim) {
+      const fit = fitSlots(it, g, o, planner.capNow(), base);
+      if (fit.h <= planner.capNow()) {
+        planner.add(fit.h); planner.itemDone(fit.h);
+        return { plan: fit.slots, brk, h: fit.h, trimmed: fit.trimmed, partCols: allCols(), startPos, endPos: planner.pos };
       }
-      if (warnings) warnings.push(`${it.no}번 문항이 한 단보다 길어 가지문제 사이에서 단이 나뉩니다.`);
-      planner.add(lay.tail || 0);
-      return { plan, brk: null, h, partBreaks, tailBreak };
     }
 
-    // ③ 다음 단·쪽으로
-    const start = planner.save();
+    // ② 아직 안 옮겼으면 다음 단·쪽으로 옮겨 다시 본다
     if (planner.usedNow() > 0) {
-      const b = planner.advance();
-      if (planner.fits(h)) { planner.add(h); return { plan, brk: b, h }; }
+      brk = planner.advance();
+      if (planner.fits(full)) { planner.add(full); planner.itemDone(full); return { plan: base, brk, h: full, partCols: allCols(), startPos, endPos: planner.pos }; }
+      const fit2 = canTrim ? fitSlots(it, g, o, planner.capNow(), base) : { h: Infinity };
+      if (fit2.h <= planner.capNow()) {
+        planner.add(fit2.h); planner.itemDone(fit2.h);
+        return { plan: fit2.slots, brk, h: fit2.h, trimmed: fit2.trimmed, startPos, endPos: planner.pos };
+      }
     }
-    planner.restore(start);
-    // ③ 답안 줄 줄이기 (지금 단)
-    const fit = fitSlots(it, g, o, planner.capNow(), base);
-    if (fit.h <= planner.capNow()) { planner.add(fit.h); return { plan: fit.slots, brk: null, h: fit.h }; }
-    // ③' 옮긴 자리에서 줄이기 (빈 단이면 넘기지 않는다)
-    if (planner.usedNow() > 0) {
-      const b = planner.advance();
-      const fit2 = fitSlots(it, g, o, planner.capNow(), base);
-      if (fit2.h <= planner.capNow()) { planner.add(fit2.h); return { plan: fit2.slots, brk: b, h: fit2.h }; }
+
+    // ④ 한 단보다 긴 문항 — 가지문제 경계에서만 나눈다
+    const lay = itemLayout(it, g, Object.assign({}, o, { slots: base }));
+    const partBreaks = {};
+    let tailBreak = null;
+    const partCols = {};
+    planner.add(lay.lead);
+    if (it.type === 'choice') {
+      const ch = (lay.parts || [])[0] || 0;
+      if (planner.fits(ch)) planner.add(ch);
+      else { tailBreak = planner.advance(); planner.add(ch); }
+    } else {
+      (lay.parts || []).forEach((ph, pi) => {
+        if (planner.fits(ph)) { planner.add(ph); partCols[pi] = planner.pos.col; return; }
+        partBreaks[pi] = planner.advance();
+        planner.add(ph);
+        partCols[pi] = planner.pos.col;
+      });
     }
-    planner.restore(start);
-    // ④ 한 단보다 긴 문항 — 원래 줄 수 그대로 넣고 알린다
-    planner.add(h);
-    if (warnings) warnings.push(`${it.no}번 문항이 한 단보다 길어 단 안에서 나뉩니다.`);
-    return { plan, brk: null, h };
+    planner.add(lay.tail || 0);
+    planner.itemDone(0);
+    if (warnings) warnings.push(`${it.no}번 문항이 한 단보다 길어 가지문제 사이에서 단이 나뉩니다.`);
+    return { plan: base, brk, h: full, partBreaks, partCols, tailBreak, startPos, endPos: planner.pos };
   }
 
-  /* 지금 단에 들어갈 자리가 있는지 보고, 없으면 다음 단/쪽으로 넘긴다 */
+  /* 지금 단에 들어갈 자리가 있는지 보고, 없으면 다음 단/쪽으로 넘긴다.
+     - used/usage: 단마다 얼마나 썼는지 기록 → 마지막 페이지 여백 계산에 쓴다
+     - shortPair: 짧은 두 문항만 같은 단에 이어 쓰도록 판단한다 */
   function makePlanner(cfg) {
-    let page = 0, col = 0, used = 0;
+    let page = 0, col = 0, used = 0, lastItemH = 0;
+    const usage = [{ cols: [0, 0] }];
+    const ensure = () => { while (usage.length <= page) usage.push({ cols: [0, 0] }); };
     const capAt = (pg, cl) => (pg === 0 ? cfg.firstCaps[cl] : cfg.pageH);
     return {
       capNow() { return capAt(page, col) - used; },
       usedNow() { return used; },
       nextCap() { return col + 1 < cfg.cols ? capAt(page, col + 1) : cfg.pageH; },
       fits(h) { return h <= capAt(page, col) - used; },
-      save() { return { page, col, used }; },
-      restore(s) { page = s.page; col = s.col; used = s.used; },
+      save() { return { page, col, used, lastItemH, usage: usage.map(u => ({ cols: u.cols.slice() })) }; },
+      restore(s) {
+        page = s.page; col = s.col; used = s.used; lastItemH = s.lastItemH;
+        usage.length = 0; (s.usage || []).forEach(u => usage.push({ cols: u.cols.slice() }));
+        ensure();
+      },
       /* 한 문항이 남은 자리에 다 들어가지 못하면 다음 단/쪽의 맨 위에서 새로 시작한다 */
       advance() {
-        if (col + 1 < cfg.cols) { col++; used = 0; return 'column'; }
-        page++; col = 0; used = 0; return 'page';
+        if (col + 1 < cfg.cols) { col++; }
+        else { page++; col = 0; ensure(); }
+        used = 0; lastItemH = 0;
+        usage[page].cols[col] = 0;
+        return col === 0 && page > 0 ? 'page' : 'column';
       },
-      add(h) { used += h; },
+      add(h) { used += h; if (used > usage[page].cols[col]) usage[page].cols[col] = used; },
+      itemDone(h) { lastItemH = h; },
+      /* 짧은 두 문항이면 같은 단에 이어 쓸 수 있다 */
+      shortPair(h) {
+        if (used === 0) return true;
+        const cap = capAt(page, col);
+        return lastItemH > 0 && lastItemH <= cap * 0.45 && h <= cap * 0.45;
+      },
+      usage() { return usage.map(u => ({ cols: u.cols.slice() })); },
       get pos() { return { page, col, used }; }
     };
+  }
+
+  /* 답안 칸에 여유 줄을 더한 계획 (마지막 페이지 채우기) */
+  function slotPlanExtra(it, extra) {
+    const base = slotPlan(it);
+    if (!extra) return base;
+    return base.map((slots, pi) => slots.map((s, si) => ({ label: s.label, lines: Math.max(1, s.lines + ((extra[it.no] && extra[it.no][pi] && extra[it.no][pi][si]) || 0)) })));
+  }
+
+  /* 문항 배치를 XML 없이 계산한다 (그림 높이는 미리 잰 값) */
+  function planAll(items, g, cfg, prep, opts, extra) {
+    const planner = makePlanner(cfg);
+    const warnings = [];
+    const placed = [];
+    items.forEach((it, i) => {
+      const base = slotPlanExtra(it, extra);
+      const st = planner.pos;
+      const p = placeItem(it, g, { diagramH: (prep[i] && prep[i].diagramH) || 0, blankMode: opts.blankMode }, planner, extra ? null : warnings, base);
+      placed.push(Object.assign({ startPage: st.page, startCol: st.col, endPage: planner.pos.page, endCol: planner.pos.col }, p));
+    });
+    return { placed, warnings, usage: planner.usage(), pageCount: planner.pos.page + 1 };
+  }
+
+  /* 마지막 페이지의 남는 여백을 계산해 문항·가지문제의 풀이 칸을 골고루 늘린다.
+     - 마지막 페이지에 끝나는 서답형 문항의 답안 칸부터 늘린다(오른쪽 단 우선)
+     - 늘린 뒤에도 쪽수가 그대로이고 바닥 여유가 남을 때만 채택한다 */
+  function planWithFill(items, g, cfg, prep, opts) {
+    const base = planAll(items, g, cfg, prep, opts, null);
+    // 시험지 본문의 마지막 쪽(정답·해설 쪽은 빼고) — 남는 여백을 채울 대상
+    const last = base.placed.reduce((m, p) => Math.max(m, p.endPage), 0);
+    const caps = (pg) => [pg === 0 ? cfg.firstCaps[0] : cfg.pageH, pg === 0 ? cfg.firstCaps[1] : cfg.pageH];
+    const freeCols = (layout) => {
+      const u = layout.usage[last] || { cols: [0, 0] };
+      const [c0, c1] = caps(last);
+      return [Math.max(0, c0 - (u.cols[0] || 0)), Math.max(0, c1 - (u.cols[1] || 0))];
+    };
+    if (freeCols(base)[0] + freeCols(base)[1] < g.blankH * 3) return base;
+
+    const cloneExtra = (x) => JSON.parse(JSON.stringify(x || {}));
+    const candsOf = (layout, col) => {
+      const out = [];
+      items.forEach((it, i) => {
+        if (it.type !== 'essay') return;
+        const pl = layout.placed[i];
+        if (!pl || pl.endPage !== last) return;
+        slotPlan(it).forEach((slots, pi) => {
+          const c = (pl.partCols && pl.partCols[pi] != null) ? pl.partCols[pi] : pl.endCol;
+          if ((c || 0) !== col) return;
+          const lastPart = pi === (it.parts || []).length - 1;
+          slots.forEach((s, si) => { if (s.lines >= 2) out.push({ no: it.no, pi, si, cap: (lastPart && si === slots.length - 1) ? 34 : 9 }); });
+        });
+      });
+      return out;
+    };
+    const addLines = (extra, list, n, cap) => {
+      if (!list.length) return 0;
+      const added = {};
+      let left = n;
+      while (left > 0) {
+        let progressed = false;
+        for (const c of list) {
+          if (left <= 0) break;
+          const key = `${c.no}-${c.pi}-${c.si}`;
+          const used = added[key] || 0;
+          const prev = ((extra[c.no] || {})[c.pi] || {})[c.si] || 0;
+          if (prev + used >= (c.cap || cap)) continue;
+          added[key] = used + 1; left--; progressed = true;
+          extra[c.no] = extra[c.no] || {};
+          extra[c.no][c.pi] = extra[c.no][c.pi] || {};
+          extra[c.no][c.pi][c.si] = (extra[c.no][c.pi][c.si] || 0) + 1;
+        }
+        if (!progressed) break;
+      }
+      return n - left;
+    };
+
+    let cur = base, acc = {};
+    for (let round = 0; round < 6; round++) {
+      const free = freeCols(cur);
+      // 남은 곳이 넓은 단부터 (보통 오른쪽 단을 바닥까지 채운다)
+      const order = free[1] >= free[0] ? [1, 0] : [0, 1];
+      let improved = false;
+      for (const col of order) {
+        const lines = Math.floor((free[col] * 0.95) / g.blankH);
+        if (lines < 3) continue;
+        const list = candsOf(cur, col);
+        if (!list.length) continue;
+        const extra = cloneExtra(acc);
+        const n = addLines(extra, list, lines, 6);
+        if (!n) continue;
+        const lay = planAll(items, g, cfg, prep, opts, extra);
+        if (lay.pageCount > base.pageCount) continue;
+        cur = lay; acc = extra; improved = true;
+        break;
+      }
+      if (!improved) break;
+    }
+    if (Object.keys(acc).length) cur.fillExtra = acc;
+    return cur;
   }
 
   async function buildSection(exam, opts) {
@@ -516,23 +658,24 @@ ${paraProperties}
     ], { widths: [colW - 1200], rowH: [1200, 4400] }) }], 1));
     if (m.notice) blocks.push(p([{ t: m.notice, charPr: 3 }], 2));
 
-    // 3) 문항 — 한 문항이 단·쪽 경계에서 잘리지 않게 문 항별로 높이를 재고 강제로 나눈다
-    const KEEP = { 0: 11, 3: 12, 7: 13, 4: 14, 1: 15, 16: 18 };
+    // 3) 문항 — 한 문항이 단·쪽 경계에서 잘리지 않게 문항별로 높이를 재고 강제로 나눈다
+    const KEEP = { 0: 11, 7: 13, 4: 14, 1: 15, 16: 18 };
     const withKeep = (xml) => xml.replace(/paraPrIDRef="(\d+)"/g, (m, id) => `paraPrIDRef="${KEEP[id] ?? id}"`);
     const g = geomOf(colW, 1000, 150, 180);
-    const headBlockH = 9100;                  // 머리 표(2줄) + 위 여백
-    const pointsH = 6100;                     // 문항배점 상자
-    const noticeH = m.notice ? 3400 : 400;
+    const headBlockH = 9600;                  // 머리 표(2줄) + 위 여백
+    const pointsH = 10000;                    // 문항배점 상자 여유 포함
+    const noticeH = m.notice ? 2000 : 400;
     /* 본문이 들어가는 높이 — 머리말·꼬리말 여백까지 빼고 보수적으로 잡는다(뷰어 차이 대비) */
     const safeH = PAGE_H - (MT + MH) - (MB + MF);
-    const planner = makePlanner({
+    const cfg = {
       pageH: safeH, cols: 2,
       firstCaps: [safeH - headBlockH - pointsH - noticeH, safeH - headBlockH]
-    });
+    };
+
+    // 그림을 먼저 만들어 높이 계산에 넣는다(배치를 다시 계산해도 다시 굽지 않도록 한 번만)
     const warnings = [];
+    const prep = [];
     for (const it of items) {
-      const itemXml = [];
-      // 그림 먼저 → 높이 계산에 반영
       let img = null, diagramH = 0;
       if (it.diagram) {
         try {
@@ -544,25 +687,41 @@ ${paraProperties}
             img = null;
           }
         } catch (e) {
-          warnings.push(`${it.no}번 그림을 PNG로 바꾸지 못했습니다.`);
+          warnings.push(`${it.no}번 그림을 PNG로 바꾸지 못했습니다.${e && e.message ? ' (' + e.message + ')' : ''}`);
           img = null;
         }
       }
-      const base = slotPlan(it);
-      const placed = placeItem(it, g, { diagramH, blankMode: opts.blankMode }, planner, warnings);
+      prep.push({ img, diagramH });
+    }
+
+    // 배치(마지막 페이지 빈 곳은 답안 칸을 늘려 채운다)
+    const layout = planWithFill(items, g, cfg, prep, opts);
+    const breakOpt = (kind) => (kind === 'page' ? { pageBreak: true } : kind === 'column' ? { columnBreak: true } : {});
+
+    let prevGapIdx = -1;   // 앞 문항 뒤에 놓인 빈 줄 문단의 위치(여기에 단·쪽 나눔을 건다)
+    const addBreak = (xml, kind) => String(xml).replace(/^(<hp:p\b[^>]*?)pageBreak="0" columnBreak="0"/,
+      `$1pageBreak="${kind === 'page' ? 1 : 0}" columnBreak="${kind === 'column' ? 1 : 0}"`);
+
+    items.forEach((it, i) => {
+      const itemXml = [];
+      const { img } = prep[i];
+      const placed = layout.placed[i];
       const plan = placed.plan;
-      if (JSON.stringify(plan) !== JSON.stringify(base)) warnings.push(`${it.no}번 문항을 한 단에 넣으려고 시험지 답안 줄을 줄였습니다(서답형 답안지에는 원래 줄 수대로 인쇄됩니다).`);
-      let brk = placed.brk;
+      const base = slotPlan(it);
+      const reduced = plan.some((slots, pi) => slots.some((s, si) => s.lines < ((base[pi] && base[pi][si] && base[pi][si].lines) || s.lines)));
+      if (reduced) warnings.push(`${it.no}번 문항을 한 단에 넣으려고 시험지 답안 줄을 줄였습니다(서답형 답안지에는 원래 줄 수대로 인쇄됩니다).`);
+      const brk = placed.brk;
       const partBreaks = placed.partBreaks || {};
-      const firstOpt = {};
-      if (brk === 'column') firstOpt.columnBreak = true;
-      if (brk === 'page') firstOpt.pageBreak = true;
-      const breakOpt = (kind) => (kind === 'page' ? { pageBreak: true } : kind === 'column' ? { columnBreak: true } : {});
+      // 한/글은 나눔 표시가 있는 문단 뒤에서 단·쪽을 나눈다 → 앞의 빈 줄 문단에 표시를 건다
+      if (brk) {
+        if (prevGapIdx >= 0) blocks[prevGapIdx] = addBreak(blocks[prevGapIdx], brk);
+        else blocks.push(p([{ t: ' ', charPr: 5 }], 2, breakOpt(brk)));
+      }
 
       const headRuns = [{ t: it.type === 'choice' ? `${it.no}. ` : `[서답형${it.no}] `, charPr: 1 }];
       headRuns.push({ t: keepUnit(it.stem || ''), charPr: 0 });
       headRuns.push({ t: it.type === 'choice' ? ` [${fmtPts(it.points)}점]` : ` [총${fmtPts(it.points)}점]`, charPr: 3 });
-      itemXml.push(p(headRuns, 0, firstOpt));
+      itemXml.push(p(headRuns, 0));
       if (img) itemXml.push(p([{ pic: pic(img, img.wUnit, img.hUnit) }], 1));
       if (it.table) {
         const heads = it.table.header || [];
@@ -579,18 +738,23 @@ ${paraProperties}
       if (it.type === 'choice') {
         const marks = ['①', '②', '③', '④', '⑤'];
         const runs = [];
-        (it.choices || []).forEach((c, i) => {
-          if (i) runs.push({ br: true, charPr: 5 });
-          runs.push({ t: `${marks[i]} ${keepUnit(c)}`, charPr: 5 });
+        (it.choices || []).forEach((c, i2) => {
+          if (i2) runs.push({ br: true, charPr: 5 });
+          runs.push({ t: `${marks[i2]} ${keepUnit(c)}`, charPr: 5 });
         });
-        if (runs.length) itemXml.push(p(runs, 4, breakOpt(placed.tailBreak)));
+        if (runs.length) {
+          if (placed.tailBreak && itemXml.length) itemXml[itemXml.length - 1] = addBreak(itemXml[itemXml.length - 1], placed.tailBreak);
+          else if (placed.tailBreak) itemXml.push(p([{ t: ' ', charPr: 5 }], 2, breakOpt(placed.tailBreak)));
+          itemXml.push(p(runs, 4));
+        }
       } else {
         (it.parts || []).forEach((part, pi) => {
           const runs = [{ t: `${part.label}. ${keepUnit(part.question)}`, charPr: 5 }];
           if (part.points != null && part.points !== '') runs.push({ t: ` [${fmtPts(part.points)}점]`, charPr: 3 });
-          // 가지문제 사이는 한 줄(1칸) 띄우고, 넘치는 가지문제는 그 질문 문단에서 다음 단/쪽을 연다
-          if (pi) itemXml.push(p([{ t: ' ', charPr: 5 }], 2));
-          itemXml.push(p(runs, 3, breakOpt(partBreaks[pi])));
+          // 가지문제 사이는 한 줄(1칸) 띄우고, 넘치는 가지문제는 그 앞 빈 줄에서 단/쪽을 나눈다
+          const pb = partBreaks[pi];
+          if (pi || pb) itemXml.push(p([{ t: ' ', charPr: 5 }], 2, breakOpt(pb)));
+          itemXml.push(p(runs, 21));
           const slots = (plan && plan[pi]) || SEM.slotLines(part);
           slots.forEach(slot => {
             itemXml.push(p([{ t: `• ${slot.label}:`, charPr: 5 }], 7));
@@ -602,7 +766,8 @@ ${paraProperties}
       }
       itemXml.forEach((xml, idx) => blocks.push(idx < itemXml.length - 1 ? withKeep(xml) : xml));
       blocks.push(p([{ t: ' ', charPr: 5 }], 2));
-    }
+      prevGapIdx = blocks.length - 1;
+    });
 
     if (opts.includeKey !== false) {
       blocks.push(p([{ ctrl: colCtrl(1) }], 0, { pageBreak: true }));
@@ -633,7 +798,8 @@ ${paraProperties}
       });
     }
 
-    return { xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${blocks.join('')}</hs:sec>`, images, warnings };
+    const secXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${blocks.join('')}</hs:sec>`;
+    return { xml: withColLine(secXml), images, warnings };
   }
 
   /* =====================================================================
@@ -1466,7 +1632,7 @@ ${paraProperties}
             warnings.push(`${it.no}번 그림이 빈 이미지로 나와 넣지 않았습니다(선 색·도형을 확인하세요).`);
           }
         } catch (e) {
-          warnings.push(`${it.no}번 그림을 PNG로 바꾸지 못했습니다.`);
+          warnings.push(`${it.no}번 그림을 PNG로 바꾸지 못했습니다.${e && e.message ? ' (' + e.message + ')' : ''}`);
         }
       }
 
@@ -1487,13 +1653,14 @@ ${paraProperties}
           const b = planner.advance();
           if (planner.fits(lay.total)) { brk = b; planner.add(lay.total); placedWhole = true; }
         }
-        if (!placedWhole) {
+        const canTrim = (it.parts || []).length <= 1;
+        if (!placedWhole && canTrim) {
           planner.restore(start);
           // 답안 줄을 줄여 지금 단에
           const fit = fitSlots(it, geo, fill, planner.capNow(), base);
           if (fit.h <= planner.capNow()) { plan = fit.slots; lay = itemLayout(it, geo, Object.assign({}, fill, { slots: plan })); planner.add(lay.total); placedWhole = true; }
         }
-        if (!placedWhole && planner.usedNow() > 0) {
+        if (!placedWhole && canTrim && planner.usedNow() > 0) {
           planner.restore(start);
           const b = planner.advance();
           const fit = fitSlots(it, geo, fill, planner.capNow(), base);
@@ -1561,8 +1728,9 @@ ${paraProperties}
           if (pi) xs.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, o2 || { styleId: ids.styleId }));
           xs.push(p(runs, ids.partPara, (pi ? null : o2) || { styleId: ids.styleId }));
           const slots = (plan && plan[pi]) || SEM.slotLines(part);
+          const slotPara = ctx.slotPara || ids.partPara;
           slots.forEach(slot => {
-            xs.push(p([{ t: `• ${slot.label}:`, charPr: ids.bodyChar }], ids.partPara, { styleId: ids.styleId }));
+            xs.push(p([{ t: `• ${slot.label}:`, charPr: ids.bodyChar }], slotPara, { styleId: ids.styleId }));
             if (opts.blankMode !== 'answer') {
               const lp = ids.linePara || ids.partPara;
               for (let k = 0; k < slot.lines; k++) xs.push(p([{ t: ' ', charPr: ids.smallChar }], lp, { styleId: ids.styleId }));
@@ -1645,6 +1813,29 @@ ${paraProperties}
 
   /* 학교 양식 header.xml의 문단 서식을 그대로 복제해 ‘다음 문단과 함께(keepWithNext)’를
      켠 변형을 만든다. 원본 서식은 한 글자도 바꾸지 않고 id만 새로 발급한다. */
+
+  /* 학교 양식 header.xml에 ‘가지문제 내어쓰기’ 문단 서식을 하나 덧붙인다.
+     원본 서식은 그대로 두고, 원본 소문항 문단의 여백만 내어쓰기(왼쪽 1560 · 첫 줄 -1560)로 바꾼 복제본을 만든다. */
+  function addHangPara(headerText, partId) {
+    const src = String(headerText || '');
+    const tag = src.match(/<hh:paraProperties itemCnt="(\d+)">/);
+    if (!tag || partId == null) return { ok: false, header: src, id: null };
+    const m = src.match(new RegExp(`<hh:paraPr id="${partId}"[\\s\\S]*?</hh:paraPr>`));
+    if (!m) return { ok: false, header: src, id: null };
+    let max = -1;
+    src.replace(/<hh:paraPr id="(\d+)"/g, (mm, n) => { max = Math.max(max, Number(n)); return mm; });
+    const id = String(max + 1);
+    let x = m[0].replace(`<hh:paraPr id="${partId}"`, `<hh:paraPr id="${id}"`);
+    x = x.replace(/hc:intent value="-?\d+"/g, `hc:intent value="${-HANG}"`)
+         .replace(/hc:left value="-?\d+"/g, `hc:left value="${HANG}"`);
+    x = /keepWithNext="\d+"/.test(x)
+      ? x.replace(/keepWithNext="\d+"/, 'keepWithNext="1"')
+      : x.replace(/<hh:breakSetting/, '<hh:breakSetting keepWithNext="1"');
+    let h = src.replace(/<\/hh:paraProperties>/, x + '</hh:paraProperties>');
+    h = h.replace(tag[0], `<hh:paraProperties itemCnt="${Number(tag[1]) + 1}">`);
+    return { ok: true, header: h, id };
+  }
+
   function addKeepParas(headerText, paraIds) {
     const src = String(headerText || '');
     const tag = src.match(/<hh:paraProperties itemCnt="(\d+)">/);
@@ -2093,6 +2284,10 @@ ${paraProperties}
       ctx.geo = geomOf(ids.colW, ids.bodyH, ids.bodyLs, ids.bodyLs);
       const kp = addKeepParas(headerOut, [ids.bodyPara, ids.partPara, ids.choicePara, ids.centerPara, ids.linePara]);
       if (kp.ok) { headerOut = kp.header; ctx.keepMap = kp.map; }
+      // 가지문제는 번호 폭만큼 내어쓰기 — 다음 줄이 본문 시작 위치에 맞는다
+      ctx.slotPara = ids.partPara;
+      const hang = addHangPara(headerOut, ids.partPara);
+      if (hang.ok) { headerOut = hang.header; ids.partPara = hang.id; }
       // 1쪽 첫 단에 미리 들어간 머리 표·문항배점 표만큼 자리를 빼고 시작한다
       const contentH = Math.round(A.page.h - (A.margins.t + A.margins.header) - (A.margins.b + A.margins.footer));
       let fullH = 0, leftH = 0, seenCol = false;
@@ -2127,7 +2322,7 @@ ${paraProperties}
       }
     }
 
-    const sectionXml = dropLineSeg(A.S.head + blocks.join('') + A.S.tail);
+    const sectionXml = withColLine(dropLineSeg(A.S.head + blocks.join('') + A.S.tail));
 
     // 패키지: 원본의 모든 파일을 그대로, section0.xml과 (새 그림이 있으면) content.hpf만 교체
     const outZip = new JSZip();
