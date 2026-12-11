@@ -1924,8 +1924,13 @@ ${paraProperties}
   const editParas = (xml, rules) => replaceSpans(xml, scanLeafParas(xml).map(q => ({ start: q.start, end: q.end, xml: q.xml })), (x) => editText(x, rules));
 
   function dateParts(meta) {
-    const m = String(meta.examDate || '').match(/(\d{4})\s*[.년]\s*(\d{1,2})\s*[.월]\s*(\d{1,2})\s*[.일]?\s*(?:\(([월화수목금토일])\))?\s*(?:(\d)\s*교시)?/);
-    return m ? { y: m[1], m: m[2], d: m[3], w: m[4] || null, p: m[5] || null } : {};
+    const s = String(meta.examDate || '');
+    // "2027년 (4)월 (21)일(수) (2)교시"와 "2027. 4. 21. (수) 2교시" 모두
+    const m = s.match(/(\d{4})\s*[.년]\s*\(?\s*(\d{1,2})\s*\)?\s*[.월]\s*\(?\s*(\d{1,2})\s*\)?\s*[.일]?/);
+    if (!m) return {};
+    const w = s.match(/\(\s*([월화수목금토일])\s*\)/);
+    const p = s.match(/\(?\s*(\d)\s*\)?\s*교시/);
+    return { y: m[1], m: m[2], d: m[3], w: w ? w[1] : null, p: p ? p[1] : null };
   }
   const shortExam = (meta) => String(meta.examName || '').replace(/고사$/, '');
 
@@ -1945,7 +1950,13 @@ ${paraProperties}
       [/(?<=\(\s*)\d(?=\s*\)\s*교시)/, d.p],
       [/\d{4}(?=\.\s*\(\s*\d+\s*\)\.)/, d.y],
       [/(?<=\d\.\s*\(\s*)\d+(?=\s*\)\.\s*\()/, d.m],
-      [/(?<=\)\.\s*\(\s*)\d+(?=\s*\)\.)/, d.d]
+      [/(?<=\)\.\s*\(\s*)\d+(?=\s*\)\.)/, d.d],
+      /* 2025. 10. 15. (수) 2교시 처럼 마침표로 쓴 날짜 */
+      [/\d{4}(?=\s*\.\s*\d{1,2}\s*\.)/, d.y],
+      [/(?<=\d{4}\.\s*)\d{1,2}(?=\s*\.\s*\d{1,2})/, d.m],
+      [/(?<=\d{4}\.\s*\d{1,2}\.\s*)\d{1,2}(?=\s*\.)/, d.d],
+      [/(?<=\(\s*)[월화수목금토일](?=\s*\))/, d.w],
+      [/(?<=\)\s*)\d(?=\s*교시)/, d.p]
     ];
   }
 
