@@ -187,7 +187,10 @@ ${paraProperties}
       const cap = capAt(pg, cl);
       const used = Math.min(cap, u.cols[cl] || 0);
       const room = cap - used;
-      q.push(room > LH * (RES + 1) ? Math.max(0, Math.floor((room - LH * RES) / LH)) : 0);
+      /* 1쪽은 머리 표·문항배점 상자 실측 오차가 커서 넉넉히 남기고, 그 뒤 쪽은 한 줄만 남긴다
+         (배치 추정이 실제보다 조금 크게 잡히므로 넘쳐 한 줄짜리 쪽이 생기는 일은 드물다) */
+      const res = pg === 0 ? Math.max(RES, 4) : RES;
+      q.push(room > LH * (res + 1) ? Math.max(0, Math.floor((room - LH * res) / LH)) : 0);
     }
     return q;
   }
@@ -769,7 +772,7 @@ ${paraProperties}
     const fillLineH = FILL_H;
     const capsAt = (pg, cl) => (pg === 0 ? cfg.firstCaps[cl] : cfg.pageH);
     const lastFilledPos = lastFilled(layout.usage);
-    const fillQ = opts.noFill ? [] : fillQueueOf(layout.usage, capsAt, lastFilledPos.pg, fillLineH);
+    const fillQ = opts.noFill ? [] : fillQueueOf(layout.usage, capsAt, lastFilledPos.pg, fillLineH, 1.5);
     const breakOpt = (kind) => (kind === 'page' ? { pageBreak: true } : kind === 'column' ? { columnBreak: true } : {});
     let prevGapIdx = -1;   // 앞 문항 뒤에 놓인 빈 줄 문단의 위치(여기에 단·쪽 나눔을 건다)
     const addBreak = (xml, kind) => String(xml).replace(/^(<hp:p\b[^>]*?)pageBreak="0" columnBreak="0"/,
@@ -2452,7 +2455,7 @@ ${paraProperties}
         const lf = lastFilled(usage);
         const smallH = (A.H.charPrs.get(ids.smallChar) || {}).height || ids.bodyH || 1000;
         const lh = Math.max(700, Math.round(smallH * 1.1));
-        const q = fillQueueOf(usage, (pg, cl) => ctx.planner.capAt(pg, cl), lf.pg, lh);
+        const q = fillQueueOf(usage, (pg, cl) => ctx.planner.capAt(pg, cl), lf.pg, lh, 5);
         const fillParaId = ids.fillPara || ids.bodyPara;
         blocks = padColumns(blocks, itemStart, itemEnd, q, () => p([{ t: ' ', charPr: ids.smallChar }], fillParaId, { styleId: ids.styleId }));
       } catch (e) { /* 채우기는 보조 — 실패해도 문서는 만든다 */ }
