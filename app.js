@@ -465,7 +465,12 @@
     return lines.length ? lines.map(l => `· ${l}`).join('\n') : '· (도식 규격 데이터 없음)'; 
   }
   function figSpecTitle() {
-    return (window.EXAM_FIGURE_SPEC && window.EXAM_FIGURE_SPEC.title) || '한국 교육과정평가원 도식 규격';
+    return (window.EXAM_FIGURE_SPEC && window.EXAM_FIGURE_SPEC.title) || '한국 교육과정평가원 스타일';
+  }
+  function commonRuleLines(compact) {
+    const c = window.EXAM_COMMON_RULES || null;
+    const lines = c ? (compact ? c.compact : c.full) : [];
+    return lines.length ? lines.map(l => `· ${l}`).join('\n') : '· (공통 규칙 데이터 없음)';
   }
   function ruleSource() {
     return (window.STANDARD_RULES && window.STANDARD_RULES.source) || 'pjk5411/science tools/rules';
@@ -508,6 +513,9 @@ ${stdGuideLines()}
 [단원 규칙 · 오개념 · 그림 함정 — 선택한 성취기준의 단원만] (출처: ${ruleSource()})
 ${ruleBlockLines(state.bp.standards)}
 ※ '지킬 것'은 모든 문항이 지키고, '다루지 않음'은 발문·보기·정답·해설·그림 어디에도 쓰지 않으며, '오개념'은 매력적 오답과 오개념 판별 소문항의 소재로 씁니다.
+
+[공통 규칙 — 모든 문항] (출처: ${ruleSource()})
+${commonRuleLines(false)}
 
 [문항 구성 — 정확히 지킬 것]
 ${compositionText()}
@@ -2714,7 +2722,7 @@ ${figSpecLines(false)}
     return lines.join('\n');
   }
   function buildItemPrompt(it, req) {
-    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[단원 규칙 · 오개념 · 그림 함정 — 이 문항의 성취기준] (출처: ${ruleSource()})\n${ruleBlockLines([it.standard])}\n\n[도식 규격 — ${figSpecTitle()}]\n${figSpecLines(true)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트와 [단원 규칙]의 '지킬 것'을 문항(발문·보기·소문항·그림)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다. '다루지 않음'에 있는 개념·용어·계산은 쓰지 않고, '오개념'은 매력적 오답·오개념 판별 소문항의 소재로 씁니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 2, 이유·설명 5, 복잡한 풀이·계산 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평·학업성취도평가 스타일 흑백 선화 SVG를 넣고 위 [도식 규격]을 그대로 지킵니다 — 색은 #111111과 흰 배경만 쓰고 currentColor·var(--…)는 금지, stroke·fill은 요소마다 직접 적고, viewBox 사방 15px 안쪽에 그리고, 글자끼리·글자와 선은 8px 이상 떨어뜨립니다. 회로는 닫힌 고리로, 힘은 작용점에서 방향에 맞게, 빛은 입사각=반사각으로 그립니다. 실험 기구는 실제 모양(삼각플라스크·비커·주사기·유리관)으로 그려 사각형 하나로 대신하지 말고, 유리관·모세관 속 잉크·액체 기둥은 관 내경보다 얇게(관 벽을 뚫거나 밖으로 튀어나오지 않게), 힘 화살표는 물체 바깥 경계에서 시작·끝나 수치 라벨을 지나지 않게 합니다. 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
+    return `[역할]\n당신은 대한민국 중학교 과학 교사 겸 출제 전문가입니다. 아래 문항 하나만 요청에 맞게 고쳐서, 같은 형식의 문항 JSON 하나로만 출력하세요.\n\n[요청]\n${req || '(같은 성취기준으로 상황·소재를 다른 실험·일상 상황으로 바꾸고 수치를 새로 잡아 주세요.)'}\n\n[성취기준 지침 — 이 문항에 반드시 적용]\n${itemGuideLines(it)}\n\n[단원 규칙 · 오개념 · 그림 함정 — 이 문항의 성취기준] (출처: ${ruleSource()})\n${ruleBlockLines([it.standard])}\n\n[공통 규칙 — 모든 문항]\n${commonRuleLines(true)}\n\n[도식 규격 — ${figSpecTitle()}]\n${figSpecLines(true)}\n\n[지킬 것]\n0. 위 [성취기준 지침]의 난이도·오개념 포인트와 [단원 규칙]의 '지킬 것'을 문항(발문·보기·소문항·그림)에 실제로 반영하고, difficulty 필드에도 그 난이도를 적습니다. '다루지 않음'에 있는 개념·용어·계산은 쓰지 않고, '오개념'은 매력적 오답·오개념 판별 소문항의 소재로 씁니다.\n1. 문항 번호(no), 유형(type), 배점(points), 성취기준(standard)은 바꾸지 않습니다.\n2. 소문항(parts)마다 발문이 요구하는 모든 답안 항목을 blanks에 넣습니다. 예: 힘의 크기와 방향을 구하고 풀이과정을 쓰시오 → ["힘 (N)", "방향", "풀이과정"] 처럼 ‘풀이과정’ 하나로 뭉개지 않습니다.\n3. parts마다 blankLines(1~10: 단답 2, 이유·설명 5, 복잡한 풀이·계산 8~10), acceptedAnswers(인정 정답 예시), deductionRules(감점·오답 기준)를 채웁니다.\n4. 그림이 필요하면 diagram에 수능·모평·학업성취도평가 스타일 흑백 선화 SVG를 넣고 위 [도식 규격]을 그대로 지킵니다 — 색은 #111111과 흰 배경만 쓰고 currentColor·var(--…)는 금지, stroke·fill은 요소마다 직접 적고, viewBox 사방 15px 안쪽에 그리고, 글자끼리·글자와 선은 8px 이상 떨어뜨립니다. 회로는 닫힌 고리로, 힘은 작용점에서 방향에 맞게, 빛은 입사각=반사각으로 그립니다. 실험 기구는 실제 모양(삼각플라스크·비커·주사기·유리관)으로 그려 사각형 하나로 대신하지 말고, 유리관·모세관 속 잉크·액체 기둥은 관 내경보다 얇게(관 벽을 뚫거나 밖으로 튀어나오지 않게), 힘 화살표는 물체 바깥 경계에서 시작·끝나 수치 라벨을 지나지 않게 합니다. 필요 없으면 null.\n5. 중학교 과학 수준을 지키고 수식은 ×, ÷, ², → 같은 유니코드 기호로 씁니다($ 기호 금지).\n\n[원래 문항 JSON]\n${JSON.stringify(it, null, 2)}\n\n[출력]\n설명·코드펜스 없이 문항 JSON 객체 하나만 출력하세요.`;
   }
 
   function openRefine(idx) {
