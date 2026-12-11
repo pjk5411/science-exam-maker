@@ -448,8 +448,8 @@
     return groups.map(g => {
       const u = g.unit;
       const head = g.key === 'common'
-        ? `■ ${u.name} — ${g.codes.map(c => c.code).join(', ')}`
-        : `■ ${u.no}단원 ${u.name} (${u.grade}학년·${u.area}) — ${g.codes.map(c => c.code).join(', ')}`;
+        ? `[${u.name}] — ${g.codes.map(c => c.code).join(', ')}`
+        : `[${u.no}단원 ${u.name}] (${u.grade}학년·${u.area}) — ${g.codes.map(c => c.code).join(', ')}`;
       const out = [head];
       if (u.keep && u.keep.length) out.push(`· 지킬 것: ${u.keep.join(' / ')}`);
       if (u.avoid && u.avoid.length) out.push(`· 다루지 않음(발문·보기·정답·그림·해설 어디에도 쓰지 않음): ${u.avoid.join(' / ')}`);
