@@ -1644,6 +1644,8 @@ ${paraProperties}
       let splitAt = null;
 
       if (planner) {
+        // 문항은 단 맨 위에서 시작 (앞 문항과 이 문항이 모두 짧을 때만 같은 단에 이어 씀)
+        if (planner.usedNow() > 0 && !planner.shortPair(lay.total)) brk = planner.advance();
         const start = planner.save();
         let placedWhole = false;
         if (planner.fits(lay.total)) {
@@ -1685,7 +1687,9 @@ ${paraProperties}
       }
 
       const brkOpt = (kind) => (kind === 'page' ? { pageBreak: true, styleId: ids.styleId } : { columnBreak: true, styleId: ids.styleId });
-      const firstOpt = brk ? brkOpt(brk) : { styleId: ids.styleId };
+      // 한/글은 나눔 표시가 있는 문단 뒤에서 단·쪽을 나눈다 → 앞 빈 줄 문단에 표시를 걸고 문항 머리는 그대로 둔다
+      if (brk) out.push(p([{ t: ' ', charPr: ids.smallChar }], ids.bodyPara, brkOpt(brk)));
+      const firstOpt = { styleId: ids.styleId };
       const splitOpt = (idx) => (splitAt && splitAt[idx] ? brkOpt(splitAt[idx]) : null);
 
       if (JSON.stringify(plan) !== JSON.stringify(base)) warnings.push(`${it.no}번 문항을 한 단에 넣으려고 시험지 답안 줄을 줄였습니다(서답형 답안지에는 원래 줄 수대로 인쇄됩니다).`);
