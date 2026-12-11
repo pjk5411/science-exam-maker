@@ -16,8 +16,11 @@
 
   let pid = 0;
   const nextId = () => ++pid;
-  /* 가지문제(1-1. 등) 내어쓰기 폭 — '1-1. ' 네 글자 폭(9.5pt 기준) */
-  const HANG = 1560;
+  /* 가지문제(1-1. 등) 내어쓰기 폭 —「번호. 」의 실제 글자 폭을 재서 정한다.
+     (고정 1560 이면 9.5pt에서 번호 폭보다 짧아 둘째 줄이 번호 시작보다 왼쪽으로 나왔다) */
+  const labelEm = (label) => (window.SEM && window.SEM.labelEm) ? window.SEM.labelEm(label) : 2.08;
+  const hangOf = (fontH, label) => Math.round(labelEm(label || '1-1.') * (fontH || 950));
+  const HANG = hangOf(950, '1-1.');
 
   /* ---------- header.xml ---------- */
   function headerXml() {
@@ -71,7 +74,7 @@
       <hp:switch><hp:case hp:required-namespace="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar"><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="${left}" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:case>
       <hp:default><hh:margin><hc:intent value="${indent}" unit="HWPUNIT"/><hc:left value="${left}" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/><hc:prev value="${prev}" unit="HWPUNIT"/><hc:next value="${next}" unit="HWPUNIT"/></hh:margin><hh:lineSpacing type="PERCENT" value="${ls}" unit="HWPUNIT"/></hp:default></hp:switch>
       <hh:border borderFillIDRef="${border}" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>`;
-    const paraProperties = `<hh:paraProperties itemCnt="23">` +
+    const paraProperties = `<hh:paraProperties itemCnt="25">` +
       pp(0, 'JUSTIFY', 150, 0, 0, 0, 0, 1, 0, 1) +   // 본문(문단이 단·쪽 경계에서 쪼개지지 않게)
       pp(1, 'CENTER', 150, 0, 0, 0) +    // 가운데
       pp(2, 'LEFT', 150, 0, 0, 0) +      // 왼쪽
@@ -95,6 +98,8 @@
       pp(20, 'LEFT', 60, 0, 0, 0, 0, 1) +       // 답안지 표 칸 문단(줄 간격 좁게 — 칸 높이는 표가 정한다)
       pp(21, 'LEFT', 150, 60, 30, -HANG, 1, 1, HANG, 1) +   // 소문항 내어쓰기(다음 문단과 붙임) — 다음 줄이 본문 시작 위치
       pp(22, 'LEFT', 150, 60, 30, -HANG, 0, 1, HANG, 1) +   // 소문항 내어쓰기
+      pp(23, 'LEFT', 150, 30, 0, 0, 0, 1, HANG, 0) +        // • 답안칸(가지문 본문 시작 위치에)
+      pp(24, 'LEFT', 150, 0, 0, 0, 0, 1, 0, 0) +            // 단 채우기용 빈 줄(글자 7pt → 3.7mm)
       `</hh:paraProperties>`;
 
     return `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
@@ -162,6 +167,51 @@ ${paraProperties}
     const n = Number((attrs.match(/colCount="(\d+)"/) || [])[1] || 1);
     return n > 1 ? `<hp:colPr${attrs}>${COL_LINE}</hp:colPr>` : m;
   });
+
+  /* ---------------------------------------------------------------------
+     단 구분선을 페이지 바닥까지 — 한/글은 단 구분선을 그 쪽에서 "내용이 닿은 높이"
+     까지만 그린다. 내용이 반만 찬 쪽에서는 선이 중간에 끊기므로, 각 단이 끝나는
+     자리에 보이지 않는 빈 줄 문단을 채워 단의 사용 높이를 본문 높이까지 늘린다.
+     · 채울 양은 배치 계산(플래너)의 단별 사용 높이에서 정한다(추정이 아니라 같은 계산).
+     · 단이 닫히는 순서와 단·쪽 나눔 문단의 순서가 같으므로, 나눔 문단 앞에 차례로 넣는다.
+     --------------------------------------------------------------------- */
+  function fillQueueOf(usage, capAt, lastPg, lineH, reserveLines) {
+    const RES = reserveLines == null ? 5 : reserveLines;
+    /* 쪽마다 "마지막으로 내용이 있는 단" 하나만 채운다 — 단 구분선은 그 쪽에서 가장 긴 단까지만 그어진다.
+       모든 단을 채우면 추정 오차가 다음 단·쪽으로 밀려 빈 쪽이 생기므로 마지막 단만 손댄다. */
+    const q = [];
+    const LH = Math.max(400, Math.round(lineH));
+    for (let pg = 0; pg <= lastPg; pg++) {
+      const u = usage[pg] || { cols: [0, 0] };
+      const cl = (u.cols[1] || 0) > 0 ? 1 : 0;
+      const cap = capAt(pg, cl);
+      const used = Math.min(cap, u.cols[cl] || 0);
+      const room = cap - used;
+      q.push(room > LH * (RES + 1) ? Math.max(0, Math.floor((room - LH * RES) / LH)) : 0);
+    }
+    return q;
+  }
+  function padColumns(blocks, startIdx, endIdx, queue, mk) {
+    if (!queue || !queue.some(n => n > 0)) return blocks;
+    const out = [];
+    let qi = 0;
+    const put = () => { const n = qi < queue.length ? queue[qi++] : 0; for (let k = 0; k < n; k++) out.push(mk()); };
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      // 쪽이 닫히는 자리(쪽 나눔 문단) 앞에 그 쪽의 빈 자리를 채운다
+      if (i >= startIdx && qi < queue.length && /<hp:p\b/.test(b) && /pageBreak="1"/.test(b)) put();
+      out.push(b);
+      if (endIdx != null && i === endIdx - 1) { while (qi < queue.length) put(); }
+    }
+    return out;
+  }
+  /* 사용 높이 표에서 마지막으로 내용이 있는 쪽·단 */
+  function lastFilled(usage) {
+    let pg = Math.max(0, usage.length - 1);
+    while (pg > 0 && !(usage[pg].cols[0] || usage[pg].cols[1])) pg--;
+    const col = (usage[pg].cols[1] || 0) > 0 ? 1 : 0;
+    return { pg, col };
+  }
 
   /* 표: rows = [[{text, span, rowSpan, charPr, paraPr, fill}|null, ...], ...]
      null = 바로 위 칸(rowSpan)이 덮은 자리 → 칸 없이 열만 넘긴다 */
@@ -317,6 +367,13 @@ ${paraProperties}
   }
 
   /* 칸 너비에 맞춘 줄 수로 행 높이를 잡는다(긴 채점기준이 잘리지 않게) */
+  /* 칸의 글자를 여러 문단으로 나눠 넣는다(채점기준 요소별 줄) */
+  const multiParaCell = (text, charPr, paraPr) => {
+    const lines = String(text == null ? '' : text).split('\n').map(t => t.trim()).filter(Boolean);
+    if (!lines.length) return { text: '', charPr, paraPr };
+    return { text: lines.join('\n'), charPr, paraPr, paras: lines.map(t => ({ text: t, charPr, paraPr })) };
+  };
+
   function autoRowH(rows, widths, ptUnit = 900, minH = 1200) {
     return rows.map(cells => {
       let lines = 1, col = 0;
@@ -327,7 +384,13 @@ ${paraProperties}
         col += span;
         const text = String(cell.text || '');
         const per = Math.max(4, Math.floor((w - 700) / ptUnit));
-        lines = Math.max(lines, Math.ceil(text.length / per), (text.match(/\n/g) || []).length + 1);
+        if (cell.paras && cell.paras.length) {
+          let n = 0;
+          cell.paras.forEach(sp => { n += Math.max(1, Math.ceil(String(sp.text || '').length / per)); });
+          lines = Math.max(lines, n);
+        } else {
+          lines = Math.max(lines, Math.ceil(text.length / per), (text.match(/\n/g) || []).length + 1);
+        }
       });
       return Math.max(minH, lines * Math.round(ptUnit * 1.3) + 400);
     });
@@ -376,12 +439,14 @@ ${paraProperties}
     if (o.diagramH) lead += o.diagramH + g.paraAdd + 300;
     if (it.table && it.table.header && it.table.header.length) {
       const cols = it.table.header.length;
-      const cellPer = Math.max(4, Math.floor((g.colW - 1400) / cols / g.fontH) - 1);
+      const tw = (window.SEM && SEM.tableWidths) ? SEM.tableWidths(it.table, g.colW - 1400, g.fontH)
+        : Array(cols).fill(Math.floor((g.colW - 1400) / cols));
+      const perOf = (ci) => Math.max(4, Math.floor(((tw[ci] || 3000) - 700) / g.fontH) - 1);
       const rowLines = [1];
-      it.table.header.forEach(t => { rowLines[0] = Math.max(rowLines[0], linesFor(t, cellPer)); });
+      it.table.header.forEach((t, ci) => { rowLines[0] = Math.max(rowLines[0], linesFor(t, perOf(ci))); });
       (it.table.rows || []).forEach(r => {
         let n = 1;
-        r.slice(0, cols).forEach(c => { n = Math.max(n, linesFor(c, cellPer)); });
+        r.slice(0, cols).forEach((c, ci) => { n = Math.max(n, linesFor(c, perOf(ci))); });
         rowLines.push(n);
       });
       rowLines.forEach(n => { lead += Math.max(1400, n * (g.fontH * 1.4) + 500); });
@@ -502,6 +567,7 @@ ${paraProperties}
     const capAt = (pg, cl) => (pg === 0 ? cfg.firstCaps[cl] : cfg.pageH);
     return {
       capNow() { return capAt(page, col) - used; },
+      capAt(pg, cl) { return capAt(pg, cl); },
       usedNow() { return used; },
       nextCap() { return col + 1 < cfg.cols ? capAt(page, col + 1) : cfg.pageH; },
       fits(h) { return h <= capAt(page, col) - used; },
@@ -662,8 +728,10 @@ ${paraProperties}
     const KEEP = { 0: 11, 7: 13, 4: 14, 1: 15, 16: 18 };
     const withKeep = (xml) => xml.replace(/paraPrIDRef="(\d+)"/g, (m, id) => `paraPrIDRef="${KEEP[id] ?? id}"`);
     const g = geomOf(colW, 1000, 150, 180);
-    const headBlockH = 9600;                  // 머리 표(2줄) + 위 여백
-    const pointsH = 10000;                    // 문항배점 상자 여유 포함
+    /* 1쪽 첫 단 자리 — 한/글 실측(머리 표 2줄 + 문단 여백 ≈ 52mm, 문항배점 상자 ≈ 28mm).
+       이 값을 작게 잡으면 1쪽 단에 글이 넘쳐 다음 쪽에 한 줄짜리 쪽이 생긴다. */
+    const headBlockH = 15000;
+    const pointsH = 8000;
     const noticeH = m.notice ? 2000 : 400;
     /* 본문이 들어가는 높이 — 머리말·꼬리말 여백까지 빼고 보수적으로 잡는다(뷰어 차이 대비) */
     const safeH = PAGE_H - (MT + MH) - (MB + MF);
@@ -696,11 +764,17 @@ ${paraProperties}
 
     // 배치(마지막 페이지 빈 곳은 답안 칸을 늘려 채운다)
     const layout = planWithFill(items, g, cfg, prep, opts);
+    /* 단 구분선이 페이지 바닥까지 내려가도록 단별 빈 줄 수를 미리 정한다 */
+    const FILL_H = 1050;                       // charPr 7(7pt) × 줄간격 150% ≈ 3.7mm
+    const fillLineH = FILL_H;
+    const capsAt = (pg, cl) => (pg === 0 ? cfg.firstCaps[cl] : cfg.pageH);
+    const lastFilledPos = lastFilled(layout.usage);
+    const fillQ = opts.noFill ? [] : fillQueueOf(layout.usage, capsAt, lastFilledPos.pg, fillLineH);
     const breakOpt = (kind) => (kind === 'page' ? { pageBreak: true } : kind === 'column' ? { columnBreak: true } : {});
-
     let prevGapIdx = -1;   // 앞 문항 뒤에 놓인 빈 줄 문단의 위치(여기에 단·쪽 나눔을 건다)
     const addBreak = (xml, kind) => String(xml).replace(/^(<hp:p\b[^>]*?)pageBreak="0" columnBreak="0"/,
       `$1pageBreak="${kind === 'page' ? 1 : 0}" columnBreak="${kind === 'column' ? 1 : 0}"`);
+    const itemStartIdx = blocks.length;
 
     items.forEach((it, i) => {
       const itemXml = [];
@@ -730,9 +804,10 @@ ${paraProperties}
           while (out.length < heads.length) out.push('');
           return out;
         });
-        const widths = Array(Math.max(1, heads.length)).fill(Math.floor((colW - 1400) / Math.max(1, heads.length)));
-        const rows = [heads.map(h => ({ text: h, charPr: 3, paraPr: 1, fill: 4 }))]
-          .concat(rowsData.map(r => r.map(c => ({ text: keepUnit(c), charPr: 3, paraPr: 1 }))));
+        const widths = (window.SEM && SEM.tableWidths) ? SEM.tableWidths(it.table, colW - 1400, 800)
+          : Array(Math.max(1, heads.length)).fill(Math.floor((colW - 1400) / Math.max(1, heads.length)));
+        const rows = [heads.map(h => ({ text: keepUnit((window.SEM && SEM.unitGroup) ? SEM.unitGroup(h) : h), charPr: 3, paraPr: 1, fill: 4 }))]
+          .concat(rowsData.map(r => r.map(c => ({ text: keepUnit((window.SEM && SEM.unitGroup) ? SEM.unitGroup(c) : c), charPr: 3, paraPr: 1 }))));
         itemXml.push(p([{ tbl: table(rows, { widths, rowH: rows.map(() => 1400) }) }], 1));
       }
       if (it.type === 'choice') {
@@ -757,7 +832,7 @@ ${paraProperties}
           itemXml.push(p(runs, 21));
           const slots = (plan && plan[pi]) || SEM.slotLines(part);
           slots.forEach(slot => {
-            itemXml.push(p([{ t: `• ${slot.label}:`, charPr: 5 }], 7));
+            itemXml.push(p([{ t: `• ${slot.label}:`, charPr: 5 }], 23));
             if (opts.blankMode !== 'answer') {
               for (let k = 0; k < slot.lines; k++) itemXml.push(p([{ t: ' ', charPr: 5 }], 16));
             }
@@ -768,6 +843,7 @@ ${paraProperties}
       blocks.push(p([{ t: ' ', charPr: 5 }], 2));
       prevGapIdx = blocks.length - 1;
     });
+    const bodyEndIdx = blocks.length;
 
     if (opts.includeKey !== false) {
       blocks.push(p([{ ctrl: colCtrl(1) }], 0, { pageBreak: true }));
@@ -790,7 +866,10 @@ ${paraProperties}
         } else {
           (it.parts || []).forEach(part => {
             blocks.push(p([{ t: `${part.label} 정답: ${part.answer || ''}`, charPr: 0 }], 8));
-            if (part.rubric) blocks.push(p([{ t: `채점기준: ${part.rubric}`, charPr: 3 }], 8));
+            if (part.rubric) {
+              String(part.rubric).split('\n').map(t => t.trim()).filter(Boolean)
+                .forEach((ln, li) => blocks.push(p([{ t: (li ? '   ' : '채점기준: ') + ln, charPr: 3 }], 8)));
+            }
           });
         }
         if (it.wrongNote) blocks.push(p([{ t: `오답풀이: ${it.wrongNote}`, charPr: 3 }], 8));
@@ -798,8 +877,11 @@ ${paraProperties}
       });
     }
 
-    const secXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${blocks.join('')}</hs:sec>`;
-    return { xml: withColLine(secXml), images, warnings };
+    const secXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hs:sec ${NS}>${secPrStart(footerBlock(m.footerGrade || m.grade, m.subject, m.school || ''))}${padColumns(blocks, itemStartIdx, bodyEndIdx, fillQ, () => p([{ t: ' ', charPr: 7 }], 24)).join('')}</hs:sec>`;
+    return {
+      xml: withColLine(secXml), images, warnings,
+      layout: { usage: layout.usage, firstCaps: cfg.firstCaps, pageH: cfg.pageH, fillQ, lineH: fillLineH }
+    };
   }
 
   /* =====================================================================
@@ -1000,17 +1082,18 @@ ${paraProperties}
     out.push(p([{ t: '※ 소문항 배점의 합이 문항 배점과 같도록 하였고, 인정 정답과 감점·오답 기준을 함께 적었습니다.', charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
 
     if (essays.length) {
-      const widths = RATIO(W, [0.08, 0.09, 0.19, 0.06, 0.23, 0.15, 0.20]);
+      const widths = RATIO(W, [0.07, 0.08, 0.15, 0.05, 0.34, 0.13, 0.18]);
       const HEAD = [
         { text: '문항', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
         { text: '소문항', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
         { text: '정답', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
         { text: '배점', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
-        { text: '채점기준 (상/중/하)', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
+        { text: '채점기준 (요소별 배점)', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
         { text: '인정 정답', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill },
         { text: '감점·오답 기준', charPr: ids.boldChar, paraPr: ids.centerPara, fill: ids.headerFill }
       ];
-      // 문항 하나당 표 하나 — 표가 쪽을 넘나들며 잘리지 않게 한다
+      /* 문항 하나당 표 하나 — 표(글자처럼 놓인)가 쪽 경계에서 잘려 머리행만 남는 일을 막는다.
+         쪽에 들어가는 만큼만 행을 묶고, 넘치면 머리행을 되풀이해 다음 표로 넘긴다. */
       essays.forEach(it => {
         const parts = (it.parts || []);
         const rows = [HEAD.slice()];
@@ -1031,13 +1114,12 @@ ${paraProperties}
               { text: p2.label || `${it.no}-${i + 1}`, charPr: ids.smallChar, paraPr: ids.centerPara },
               { text: String(p2.answer || ''), charPr: ids.smallChar, paraPr: ids.centerPara },
               { text: p2.points != null && p2.points !== '' ? fmtPts(p2.points) : '', charPr: ids.smallChar, paraPr: ids.centerPara },
-              { text: String(p2.rubric || ''), charPr: ids.smallChar, paraPr: ids.centerPara },
+              multiParaCell(String(p2.rubric || ''), ids.smallChar, ids.centerPara),
               { text: (p2.acceptedAnswers || []).join(' / '), charPr: ids.smallChar, paraPr: ids.centerPara },
               { text: String(p2.deductionRules || ''), charPr: ids.smallChar, paraPr: ids.centerPara }
             ]);
           });
         }
-        // 글자처럼 놓인 표는 쪽에서 잘리지 않고 넘치므로, 높으면 머리행을 반복해 나눈다
         const rowH = autoRowH(rows, widths);
         const budget = (ids.pageH || 60000) - 19000;
         let from = 1;
@@ -1708,9 +1790,10 @@ ${paraProperties}
           while (o2.length < heads.length) o2.push('');
           return o2;
         });
-        const widths = Array(heads.length).fill(Math.floor((colW - 1400) / heads.length));
-        const rows = [heads.map(h => ({ text: h, charPr: ids.smallChar, paraPr: ids.centerPara, fill: ids.headerFill }))]
-          .concat(rowsData.map(r => r.map(c => ({ text: keepUnit(c), charPr: ids.smallChar, paraPr: ids.centerPara }))));
+        const widths = (window.SEM && SEM.tableWidths) ? SEM.tableWidths(it.table, colW - 1400, (ids.bodyH || 1000))
+          : Array(heads.length).fill(Math.floor((colW - 1400) / heads.length));
+        const rows = [heads.map(h => ({ text: keepUnit((window.SEM && SEM.unitGroup) ? SEM.unitGroup(h) : h), charPr: ids.smallChar, paraPr: ids.centerPara, fill: ids.headerFill }))]
+          .concat(rowsData.map(r => r.map(c => ({ text: keepUnit((window.SEM && SEM.unitGroup) ? SEM.unitGroup(c) : c), charPr: ids.smallChar, paraPr: ids.centerPara }))));
         lead.push(p([{ tbl: table(rows, { widths, rowH: rows.map(() => 1400), tableBF: ids.tableBF, cellBF: ids.cellBF }) }], ids.centerPara, { styleId: ids.styleId }));
       }
       chunks.push(lead);
@@ -1773,7 +1856,10 @@ ${paraProperties}
       } else {
         (it.parts || []).forEach(part => {
           out.push(p([{ t: `${part.label} 정답: ${part.answer || ''}`, charPr: ids.bodyChar }], ids.bodyPara, { styleId: ids.styleId }));
-          if (part.rubric) out.push(p([{ t: `채점기준: ${part.rubric}`, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
+          if (part.rubric) {
+            String(part.rubric).split('\n').map(t => t.trim()).filter(Boolean)
+              .forEach((ln, li) => out.push(p([{ t: (li ? '   ' : '채점기준: ') + ln, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId })));
+          }
         });
       }
       if (it.wrongNote) out.push(p([{ t: `오답풀이: ${it.wrongNote}`, charPr: ids.smallChar }], ids.bodyPara, { styleId: ids.styleId }));
@@ -1818,23 +1904,51 @@ ${paraProperties}
   /* 학교 양식 header.xml의 문단 서식을 그대로 복제해 ‘다음 문단과 함께(keepWithNext)’를
      켠 변형을 만든다. 원본 서식은 한 글자도 바꾸지 않고 id만 새로 발급한다. */
 
-  /* 학교 양식 header.xml에 ‘가지문제 내어쓰기’ 문단 서식을 하나 덧붙인다.
-     원본 서식은 그대로 두고, 원본 소문항 문단의 여백만 내어쓰기(왼쪽 1560 · 첫 줄 -1560)로 바꾼 복제본을 만든다. */
-  function addHangPara(headerText, partId) {
+  /* 학교 양식 header.xml에 ‘가지문제 내어쓰기’ 문단 서식을 덧붙인다.
+     원본 소문항 문단의 여백만 내어쓰기(왼쪽 H · 첫 줄 -H)로 바꾼 복제본을 만들고,
+     같은 H 만큼만 들여쓴 ‘• 답안칸’ 문단도 함께 만든다 — 답안칸이 가지문 본문 시작 위치에 맞는다.
+     H 는 원본 글자 크기에서 「1-1. 」의 실제 폭으로 계산한다(고정값 금지). */
+  function addHangPara(headerText, partId, hang) {
     const src = String(headerText || '');
     const tag = src.match(/<hh:paraProperties itemCnt="(\d+)">/);
-    if (!tag || partId == null) return { ok: false, header: src, id: null };
+    if (!tag || partId == null) return { ok: false, header: src, id: null, leftId: null };
     const m = src.match(new RegExp(`<hh:paraPr id="${partId}"[\\s\\S]*?</hh:paraPr>`));
+    if (!m) return { ok: false, header: src, id: null, leftId: null };
+    const H = Math.max(600, Math.round(hang || HANG));
+    let max = -1;
+    src.replace(/<hh:paraPr id="(\d+)"/g, (mm, n) => { max = Math.max(max, Number(n)); return mm; });
+    const id = String(max + 1);
+    const leftId = String(max + 2);
+    const keep = (x) => /keepWithNext="\d+"/.test(x)
+      ? x.replace(/keepWithNext="\d+"/, 'keepWithNext="1"')
+      : x.replace(/<hh:breakSetting/, '<hh:breakSetting keepWithNext="1"');
+    let x = m[0].replace(`<hh:paraPr id="${partId}"`, `<hh:paraPr id="${id}"`);
+    x = x.replace(/hc:intent value="-?\d+"/g, `hc:intent value="${-H}"`)
+         .replace(/hc:left value="-?\d+"/g, `hc:left value="${H}"`);
+    x = keep(x);
+    let x2 = m[0].replace(`<hh:paraPr id="${partId}"`, `<hh:paraPr id="${leftId}"`);
+    x2 = x2.replace(/hc:intent value="-?\d+"/g, 'hc:intent value="0"')
+           .replace(/hc:left value="-?\d+"/g, `hc:left value="${H}"`);
+    let h = src.replace(/<\/hh:paraProperties>/, x + x2 + '</hh:paraProperties>');
+    h = h.replace(tag[0], `<hh:paraProperties itemCnt="${Number(tag[1]) + 2}">`);
+    return { ok: true, header: h, id, leftId, hang: H };
+  }
+
+  /* 단 채우기용 얇은 빈 줄 서식 — 원본 문단 서식을 복제해 줄간격만 낮춘다(글자·표는 그대로) */
+  function addFillPara(headerText, baseParaId, lsPct) {
+    const src = String(headerText || '');
+    const tag = src.match(/<hh:paraProperties itemCnt="(\d+)">/);
+    if (!tag || baseParaId == null) return { ok: false, header: src, id: null };
+    const m = src.match(new RegExp(`<hh:paraPr id="${baseParaId}"[\\s\\S]*?</hh:paraPr>`));
     if (!m) return { ok: false, header: src, id: null };
     let max = -1;
     src.replace(/<hh:paraPr id="(\d+)"/g, (mm, n) => { max = Math.max(max, Number(n)); return mm; });
     const id = String(max + 1);
-    let x = m[0].replace(`<hh:paraPr id="${partId}"`, `<hh:paraPr id="${id}"`);
-    x = x.replace(/hc:intent value="-?\d+"/g, `hc:intent value="${-HANG}"`)
-         .replace(/hc:left value="-?\d+"/g, `hc:left value="${HANG}"`);
-    x = /keepWithNext="\d+"/.test(x)
-      ? x.replace(/keepWithNext="\d+"/, 'keepWithNext="1"')
-      : x.replace(/<hh:breakSetting/, '<hh:breakSetting keepWithNext="1"');
+    let x = m[0].replace(`<hh:paraPr id="${baseParaId}"`, `<hh:paraPr id="${id}"`);
+    x = x.replace(/hc:intent value="-?\d+"/g, 'hc:intent value="0"')
+         .replace(/hc:left value="-?\d+"/g, 'hc:left value="0"')
+         .replace(/<hh:lineSpacing type="PERCENT" value="\d+"/g, `<hh:lineSpacing type="PERCENT" value="${lsPct}"`)
+         .replace(/keepWithNext="\d+"/g, 'keepWithNext="0"');
     let h = src.replace(/<\/hh:paraProperties>/, x + '</hh:paraProperties>');
     h = h.replace(tag[0], `<hh:paraProperties itemCnt="${Number(tag[1]) + 1}">`);
     return { ok: true, header: h, id };
@@ -2235,7 +2349,7 @@ ${paraProperties}
       if (aug.ok) { headerOut = aug.header; ids.linePara = aug.linePara; ids.lineBF = aug.lineBF; ids.boxBF = aug.boxBF; }
     }
 
-    const blocks = [];
+    let blocks = [];
     let seenHead = false, seenPoints = false, seenNotice = false, seenTitle = false;
     for (const para of A.S.paras) {
       const x = A.S.inner.slice(para.start, para.end);
@@ -2299,10 +2413,20 @@ ${paraProperties}
       ctx.geo = geomOf(ids.colW, ids.bodyH, ids.bodyLs, ids.bodyLs);
       const kp = addKeepParas(headerOut, [ids.bodyPara, ids.partPara, ids.choicePara, ids.centerPara, ids.linePara]);
       if (kp.ok) { headerOut = kp.header; ctx.keepMap = kp.map; }
-      // 가지문제는 번호 폭만큼 내어쓰기 — 다음 줄이 본문 시작 위치에 맞는다
+      // 가지문제는 번호 폭만큼 내어쓰기 — 다음 줄이 번호 뒤 본문 시작 위치에 맞는다
       ctx.slotPara = ids.partPara;
-      const hang = addHangPara(headerOut, ids.partPara);
-      if (hang.ok) { headerOut = hang.header; ids.partPara = hang.id; }
+      const partFontH = (() => {
+        const bc2 = A.H.charPrs.get(ids.bodyChar);
+        return (bc2 && bc2.height) ? bc2.height : ids.bodyH;
+      })();
+      const fillAp = addFillPara(headerOut, ids.bodyPara, 110);
+      if (fillAp.ok) { headerOut = fillAp.header; ids.fillPara = fillAp.id; }
+      const hang = addHangPara(headerOut, ids.partPara, hangOf(ids.bodyH || partFontH, '1-1.'));
+      if (hang.ok) {
+        headerOut = hang.header; ids.partPara = hang.id;
+        ctx.slotPara = hang.leftId || ids.partPara;   // • 답안칸은 본문 시작 위치에
+        ctx.hangUnit = hang.hang;
+      }
       // 1쪽 첫 단에 미리 들어간 머리 표·문항배점 표만큼 자리를 빼고 시작한다
       const contentH = Math.round(A.page.h - (A.margins.t + A.margins.header) - (A.margins.b + A.margins.footer));
       let fullH = 0, leftH = 0, seenCol = false;
@@ -2319,7 +2443,19 @@ ${paraProperties}
       for (let i = 0; i < cols; i++) firstCaps.push(contentH - fullH - (i === 0 ? leftH : 0));
       ctx.planner = makePlanner({ pageH: contentH, cols, firstCaps });
       const notice = (exam.meta && exam.meta.notice) || '';
+      const itemStart = blocks.length;
       blocks.push(...await buildItemParas(exam, ids, ctx, opts));
+      const itemEnd = blocks.length;
+      /* 단 구분선이 페이지 바닥까지 — 학교 양식도 같은 규칙(플래너 사용 높이 → 빈 줄) */
+      try {
+        const usage = ctx.planner.usage();
+        const lf = lastFilled(usage);
+        const smallH = (A.H.charPrs.get(ids.smallChar) || {}).height || ids.bodyH || 1000;
+        const lh = Math.max(700, Math.round(smallH * 1.1));
+        const q = fillQueueOf(usage, (pg, cl) => ctx.planner.capAt(pg, cl), lf.pg, lh);
+        const fillParaId = ids.fillPara || ids.bodyPara;
+        blocks = padColumns(blocks, itemStart, itemEnd, q, () => p([{ t: ' ', charPr: ids.smallChar }], fillParaId, { styleId: ids.styleId }));
+      } catch (e) { /* 채우기는 보조 — 실패해도 문서는 만든다 */ }
       // 원본 맨 끝의 '확인 사항' 안내는 그대로 붙인다. 정답은 학교 원본처럼 넣지 않는다(채점기준표로 따로 제출)
       const closing = A.S.paras.map(q => A.S.inner.slice(q.start, q.end)).reverse().find(x => /확인\s*사항/.test(fragText(x)) && !RE_PRESERVE.test(x));
       if (closing) blocks.push(closing);
@@ -2401,9 +2537,10 @@ ${paraProperties}
 
   window.buildHwpx = async function (exam, opts = {}) {
     pid = 0;
-    const { xml, images, warnings } = await buildSection(exam, opts);
-    const blob = await packDefault(xml, images);
-    try { blob.warnings = warnings || []; } catch (e) { /* ignore */ }
+    const sec0 = await buildSection(exam, opts);
+    const blob = await packDefault(sec0.xml, sec0.images);
+    try { blob.warnings = sec0.warnings || []; } catch (e) { /* ignore */ }
+    try { blob.layout = sec0.layout; } catch (e) { /* ignore */ }
     return blob;
   };
 
@@ -2413,9 +2550,10 @@ ${paraProperties}
     if (opts.templateBytes && kind !== 'map') return buildFromTemplate(opts.templateBytes, exam, Object.assign({}, opts, { doc: kind }));
     if (kind === 'exam') {
       pid = 0;
-      const { xml, images, warnings } = await buildSection(exam, opts);
-      const blob = await packDefault(xml, images);
-      try { blob.warnings = warnings || []; } catch (e) { /* ignore */ }
+      const sec1 = await buildSection(exam, opts);
+      const blob = await packDefault(sec1.xml, sec1.images);
+      try { blob.warnings = sec1.warnings || []; } catch (e) { /* ignore */ }
+      try { blob.layout = sec1.layout; } catch (e) { /* ignore */ }
       return blob;
     }
     const sec = buildDefaultDoc(kind, exam, opts);

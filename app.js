@@ -472,6 +472,30 @@
     const lines = c ? (compact ? c.compact : c.full) : [];
     return lines.length ? lines.map(l => `· ${l}`).join('\n') : '· (공통 규칙 데이터 없음)';
   }
+  /* 용어(지도서 표기) — 프롬프트에 금지어·권장어를 그대로 넣는다 */
+  function termLines(compact) {
+    const T = window.EXAM_TERMS || null;
+    if (!T) return '· (용어 규칙 데이터 없음)';
+    const lines = compact ? T.compact : T.full;
+    const ban = (T.banned || []).map(([bad, good, why]) => `· 「${bad}」→ 「${good}」 (${why})`).join('\n');
+    return lines.map(l => `· ${l}`).join('\n') + (compact ? '' : `\n${ban}`);
+  }
+  /* 그림 ↔ 문장 공간·방향 일치 */
+  function spatialLines(compact) {
+    const S = window.EXAM_SPATIAL_RULES || null;
+    const lines = S ? (compact ? S.compact : S.full) : [];
+    return lines.length ? lines.map(l => `· ${l}`).join('\n') : '· (공간·방향 규칙 데이터 없음)';
+  }
+  function scoringLines(compact) {
+    const S = window.EXAM_SCORING || null;
+    const lines = S ? (compact ? S.compact : S.full) : [];
+    if (!lines.length) return '· (채점기준 규칙 데이터 없음)';
+    const ex = (S && S.example) ? `\n· 예시) ${String(S.example).split('\n').map((l, i) => (i ? '\n  ' : '') + l).join('')}` : '';
+    return lines.map(l => `· ${l}`).join('\n') + ex;
+  }
+  function scoringTitle() { return (window.EXAM_SCORING && window.EXAM_SCORING.title) || '채점기준 — 요소별 배점'; }
+  function termTitle() { return (window.EXAM_TERMS && window.EXAM_TERMS.title) || '중학교 과학 지도서 표기'; }
+  function spatialTitle() { return (window.EXAM_SPATIAL_RULES && window.EXAM_SPATIAL_RULES.title) || '문장과 그림의 공간·방향 일치'; }
   function ruleSource() {
     return (window.STANDARD_RULES && window.STANDARD_RULES.source) || 'pjk5411/science tools/rules';
   }
@@ -517,6 +541,16 @@ ${ruleBlockLines(state.bp.standards)}
 [공통 규칙 — 모든 문항] (출처: ${ruleSource()})
 ${commonRuleLines(false)}
 
+[용어 — ${termTitle()}] (출처: ${ruleSource()} · 교과서·지도서 표현)
+${termLines(false)}
+
+[그림과 문장의 공간·방향 일치 — 최우선 규칙] (출처: ${ruleSource()})
+${spatialLines(false)}
+※ 문장이 말한 위치·방향과 그림의배치가 하나라도 어긋나면 그 문항은 틀린 것입니다. 그리기 전에 발문의 방향·위치 말을 먼저 확인하세요.
+
+[채점기준 — ${scoringTitle()}] (출처: ${ruleSource()} · 2026-12 채점 방식)
+${scoringLines(false)}
+
 [문항 구성 — 정확히 지킬 것]
 ${compositionText()}
 
@@ -529,8 +563,9 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
 [출제 원칙]
 1. 성취기준 범위: 위 평가계획 성취기준의 개념만 사용합니다. 목록에 없는 성취기준의 개념, 고등학교 수준 공식(F=ma, 운동 방정식 등)이나 용어는 쓰지 않습니다. 중학교 과학 교과서에 나오는 표현과 수준을 지킵니다.
 2. 성취기준 누락 금지: 위 성취기준마다 최소 1문항 이상 반드시 배정합니다. 모든 문항의 standard 필드에 코드를 정확히 적습니다.
+2-1. 문항 순서: items 배열은 **단원 번호 → 성취기준 번호 순서**로 놓습니다(예: 9과05-01 → 9과05-02 → 9과06-01). 같은 성취기준 안에서만 난이도·소재 순서를 정합니다. 번호(no)도 1부터 그 순서대로입니다.
 3. 중복 회피: 금지 목록과 소재·수치·질문 관점이 2가지 이상 겹치면 안 됩니다. 기출 문장을 숫자만 바꿔 쓰지 말고 완전히 새로운 실험·일상 상황을 만듭니다.
-4. 서답형 세트: 하나의 상황(자료) 아래 소문항 ${state.bp.blocks.filter(b => b.type === 'essay').map(b => b.subs).join('/') || 3}개가 개념 → 적용 → 오개념 판별 순으로 이어지게 합니다. 각 소문항에 정답, 채점기준(상/중/하), 배점(points — 소문항 배점의 합이 문항 배점과 같게)을 넣습니다.
+4. 서답형 세트: 하나의 상황(자료) 아래 소문항 ${state.bp.blocks.filter(b => b.type === 'essay').map(b => b.subs).join('/') || 3}개가 개념 → 적용 → 오개념 판별 순으로 이어지게 합니다. 각 소문항에 정답, 채점기준(rubric — 상/중/하 금지, 채점 요소마다 (+N점)과 「소계 N점」, 오개념·틀린 내용 -1점), 배점(points — 소문항 배점의 합이 문항 배점과 같게)을 넣습니다.
 4-1. 답안칸(blanks)은 발문이 요구하는 모든 항목을 넣습니다. '풀이과정' 하나로 뭉개지 마세요.
    · 예: '힘의 크기와 방향을 구하고 풀이과정을 쓰시오' → ["힘 (N)", "방향", "풀이과정"]
    · 단답 항목은 '크기 (N)', '방향', '까닭', '관계'처럼 학생이 무엇을 쓸지 알 수 있는 이름으로 씁니다.
@@ -541,8 +576,8 @@ ${state.bp.avoid.trim() || '(등록된 금지 문항 없음)'}
    · 색은 먹색 #111111과 흰색 #FFFFFF만 씁니다. currentColor·var(--…)·CSS 변수·부모 색 상속은 절대 쓰지 마세요(그림을 파일로 떼어 내면 선이 사라져 그림이 통째로 비어 나갑니다). 회색·색상·그라데이션·사진·그림자·이모지 금지.
    · stroke·fill 값은 요소마다 직접 적습니다. 선만 그리는 도형은 fill="none", 면을 채우는 도형은 fill="#FFFFFF" stroke="#111111"로 씁니다.
    · viewBox를 반드시 넣고(예: viewBox="0 0 380 200"), 그림 내용은 viewBox 가장자리에서 사방 15px 이상 안쪽에 그립니다(잘림 방지). 배경은 흰 사각형으로 채웁니다.
-   · 라벨은 고딕(맑은 고딕/Noto Sans) 계열 10~13, 한국어로 씁니다. 글자끼리, 글자와 도형·선은 최소 8px 이상 떨어뜨려 겹치지 않게 하고, 화살표 끝·교점 위에는 글자를 두지 않습니다.
-   · 힘은 물체에 닿는 작용점에서 화살표로 표시하고 '힘 이름 + 크기 + 단위'(예: 마찰력 20 N)를 함께 적으며, 화살표 방향은 물체가 실제로 밀리거나 당겨지는 방향과 맞춥니다.
+   · 라벨은 고딕(맑은 고딕/Noto Sans) 계열 font-size="17"~"20"(viewBox 360~420 기준 — 한 단으로 줄여 인쇄하면 약 9pt로 본문 10pt와 어울립니다), 한국어로 씁니다. 15 이하는 쓰지 않습니다(인쇄하면 읽을 수 없습니다). 글자끼리, 글자와 도형·선은 최소 10px 이상 떨어뜨려 겹치지 않게 하고, 도형 안에 넣을 때는 도형을 키워 글자 둘레에 빈 곳을 둡니다. 화살표 끝·교점 위에는 글자를 두지 않습니다.
+   · 힘은 물체에 닿는 작용점에서 화살표로 표시하고 '힘 이름 + 크기 + 단위'(예: 마찰력 20 N)를 함께 적으며, 화살표 방향은 물체가 실제로 밀리거나 당겨지는 방향과 맞춥니다. 화살표의 시작점(작용점)·길이(힘의 크기)·방향(힘의 방향)으로만 말하고 「화살촉」은 쓰지 않습니다.
    · 과학적으로 틀리면 안 됩니다: 전기 회로는 전지·전구·도선이 끊김 없이 닫힌 고리(폐곡선)로 이어지고 +극·-극과 전류 방향이 맞아야 합니다. 빛은 직진하고 거울에서는 입사각과 반사각이 같게 그립니다. 용수철저울·비커·빗면·도르래는 실제 모양을 단순화해 그리고 눈금·단위·기호를 빠뜨리지 않습니다.
    · 실험 기구는 실제 모양으로 그립니다 — 삼각플라스크(목이 좁고 아래가 넓은 삼각형 몸통 + 고무마개), 비커·수조(위가 열린 통, 물 표면은 물결선, 바닥은 필요할 때 빗금), 주사기(원통 + 피스톤 + 끝을 막은 노즐), 유리관(가는 관), 잉크 방울(관 속의 작은 먹점), 수평면(바닥선 + 빗금). 기구를 사각형 하나로 대신하지 마세요.
    · 수치 라벨(예: 2 kg)은 물체 안이나 바로 위 한 곳에만 두고, 힘 화살표는 물체의 바깥 경계에서 시작하거나 경계에서 끝나게 그립니다. 화살표·지시선이 라벨 글자를 지나가면 안 됩니다(겹치면 라벨을 도형 밖으로 옮기세요).
@@ -568,7 +603,7 @@ ${figSpecLines(false)}
       "diagram": "<svg xmlns=\\"http://www.w3.org/2000/svg\\" viewBox=\\"0 0 380 140\\" width=\\"380\\" height=\\"140\\">...</svg> 또는 null",
       "table": {"header": ["추의 질량(g)", "100", "200"], "rows": [["늘어난 길이(cm)", "2", "4"]]},
       "parts": [
-        {"label": "1-1", "points": 5, "question": "힘의 크기와 방향을 구하고 풀이과정을 쓰시오.", "answer": "15 N, 오른쪽", "rubric": "상: 크기와 방향을 모두 바르게 씀 / 중: 크기만 바르게 씀 / 하: 모두 쓰지 못함", "blanks": ["힘 (N)", "방향", "풀이과정"], "blankLines": 6, "acceptedAnswers": ["15 N, 오른쪽", "15N, 오른쪽 방향"], "deductionRules": "단위(N)를 쓰지 않으면 1점 감점, 방향을 쓰지 않으면 2점 감점"}
+        {"label": "1-1", "points": 5, "question": "힘의 크기와 방향을 구하고 풀이과정을 쓰시오.", "answer": "15 N, 오른쪽", "rubric": "• 힘의 크기를 바르게 씀 (+1점)\\n• 힘의 방향을 바르게 씀 (+2점)\\n• 풀이 과정을 논리적으로 씀 (+2점)\\n소계 5점\\n※ 과학적 오개념이나 틀린 내용이 있으면 -1점(최소 0점)", "blanks": ["힘 (N)", "방향", "풀이과정"], "blankLines": 6, "acceptedAnswers": ["15 N, 오른쪽", "15N, 오른쪽 방향"], "deductionRules": "단위(N)를 쓰지 않으면 1점 감점, 방향을 쓰지 않으면 2점 감점"}
       ],
       "wrongNote": "예상 오답과 지도 포인트"
     },
@@ -659,6 +694,26 @@ ${figSpecLines(false)}
       }
       o.difficulty = it.difficulty || '중';
       o.evalElement = it.evalElement || '';
+      /* 용어 자동 교정 — 화살촉·힘의 세기·합력 같은 비표준 용어를 지도서 표기로 */
+      /* 발문 끝에 이미 붙어 온 [총15점]·[5점]은 지운다(앱이 배점을 따로 찍으므로 두 번 찍혔다) */
+      const stripPts = (s) => String(s == null ? '' : s)
+        .replace(/\s*\[\s*총?\s*\d+(?:\.\d+)?\s*점\s*\]\s*$/g, '').trim();
+      o.stem = SEM.fixTerms(stripPts(o.stem));
+      o.intent = SEM.fixTerms(o.intent || '');
+      o.explanation = SEM.fixTerms(o.explanation || '');
+      o.wrongNote = SEM.fixTerms(o.wrongNote || '');
+      if (o.choices) o.choices = o.choices.map(c => SEM.fixTerms(c));
+      (o.parts || []).forEach(p => {
+        p.question = SEM.fixTerms(stripPts(p.question));
+        p.answer = SEM.fixTerms(p.answer || '');
+        p.rubric = SEM.fixTerms(p.rubric || '');
+        p.deductionRules = SEM.fixTerms(p.deductionRules || '');
+        p.acceptedAnswers = (p.acceptedAnswers || []).map(a => SEM.fixTerms(a));
+      });
+      if (o.table) {
+        if (Array.isArray(o.table.header)) o.table.header = o.table.header.map(c => SEM.fixTerms(c));
+        if (Array.isArray(o.table.rows)) o.table.rows = o.table.rows.map(r => (Array.isArray(r) ? r.map(c => SEM.fixTerms(c)) : r));
+      }
       // 발문이 그림을 가리키는데 diagram이 비어 있으면, 지문의 실험 기구와 맞는 클립아트를 넣는다
       if (!o.diagram && o.type === 'essay' && /그림/.test(String(o.stem || '')) && typeof window.matchClipart === 'function') {
         const clip = window.matchClipart(`${o.stem} ${(o.parts || []).map(p => p.question || '').join(' ')}`);
@@ -667,6 +722,8 @@ ${figSpecLines(false)}
       items.push(o);
     });
     exam.items = items;
+    /* 문항 번호는 늘 단원·성취기준 순서 — 같은 단원 안에서는 들어온(난이도) 순서 유지 */
+    SEM.sortExamItems(exam);
     return exam;
   }
   function loadExam(raw, srcLabel) {
@@ -729,6 +786,8 @@ ${figSpecLines(false)}
     const gates = [];
     const issues = [];
     if (!exam) return null;
+    /* 문항 번호는 늘 단원·성취기준 순서로 (같은 단원 안에서는 들어온 순서 유지) */
+    SEM.sortExamItems(exam);
     const selected = state.bp.standards.map(normalizeCode);
     const items = exam.items;
 
@@ -760,6 +819,12 @@ ${figSpecLines(false)}
         : `선택한 ${selected.length}개 성취기준에 ${items.length}문항이 모두 배정되었습니다.`
     });
 
+    gates.push({
+      key: 'order', label: '문항 순서(단원·성취기준)',
+      status: 'pass',
+      desc: `단원 번호 → 성취기준 번호 순서로 자동 정렬했습니다 (${items.map(it => it.standard).filter((v, i, a) => a.indexOf(v) === i).join(' → ') || '-'}).`
+    });
+
     /* 2. 기출·출판사 중복 */
     const avoidLines = state.bp.avoid.split('\n').map(s => s.trim()).filter(Boolean);
     let dupCount = 0;
@@ -789,6 +854,7 @@ ${figSpecLines(false)}
 
     /* 3. 형식·배점·꼬리말 */
     let fmtOk = true;
+    let scoreBad = 0;
     const total = totalPoints(exam);
     if (total !== 100) { fmtOk = false; issues.push({ level: 'critical', tag: '배점', no: null, text: `배점 합계가 ${total}점입니다. 100점이어야 합니다.` }); }
     const blue = composition();
@@ -815,11 +881,30 @@ ${figSpecLines(false)}
         (it.parts || []).forEach(p => {
           if (!p.answer) issues.push({ level: 'warn', tag: '정답', no: it.no, text: `${it.no}번 ${p.label}의 정답이 비어 있습니다.` });
           if (!p.rubric) issues.push({ level: 'warn', tag: '채점', no: it.no, text: `${it.no}번 ${p.label}의 채점기준이 비어 있습니다.` });
+          /* 채점기준은 상/중/하 등급 대신 요소별 배점 — 등급이 남아 있으면 경고 */
+          const rub = String(p.rubric || '');
+          if (/^\s*(상|중|하)\s*[:：]/m.test(rub)) {
+            scoreBad++;
+            issues.push({
+              level: 'warn', tag: '채점', no: it.no,
+              text: `${it.no}번 ${p.label} 채점기준이 ‘상/중/하’ 등급식입니다 — 채점 요소마다 (+N점)과 ‘소계 N점’으로 바꾸세요.`
+            });
+          }
+          const plus = (rub.match(/\(\s*\+\s*(\d+(?:\.\d+)?)\s*점\s*\)/g) || [])
+            .reduce((s2, m) => s2 + Number((m.match(/(\d+(?:\.\d+)?)/) || [0, 0])[1]), 0);
+          const partPts = Number(p.points);
+          if (plus > 0 && Number.isFinite(partPts) && partPts > 0 && Math.abs(plus - partPts) > 0.01) {
+            scoreBad++;
+            issues.push({
+              level: 'warn', tag: '채점', no: it.no,
+              text: `${it.no}번 ${p.label} 채점 요소 점수 합이 ${plus}점인데 소문항 배점은 ${partPts}점입니다.`
+            });
+          }
           if (!p.points) issues.push({ level: 'info', tag: '배점', no: it.no, text: `${it.no}번 ${p.label}에 소문항 배점이 없어 시험지에 점수를 찍지 않습니다.` });
         });
         const subTotal = (it.parts || []).reduce((s, p) => s + (Number(p.points) || 0), 0);
         if (subTotal && subTotal !== Number(it.points)) {
-          issues.push({ level: 'warn', tag: '배점', no: it.no, text: `${it.no}번 소문항 배점 합계가 ${subTotal}점인데 문항 배점은 ${it.points}점입니다.` });
+          issues.push({ level: 'critical', tag: '배점', no: it.no, text: `${it.no}번 소문항 배점 합계가 ${subTotal}점인데 문항 배점은 ${it.points}점입니다.` });
         }
       }
       if (!it.standard) issues.push({ level: 'critical', tag: '성취기준', no: it.no, text: `${it.no}번에 성취기준 코드가 없습니다.` });
@@ -838,6 +923,13 @@ ${figSpecLines(false)}
       key: 'format', label: '형식·배점·꼬리말',
       status: fmtOk ? 'pass' : 'fail',
       desc: fmtOk ? `${items.length}문항 ${total}점 · 꼬리말 ${exam.meta.footerGrade}학년 일치 · 보기 5개/정답 확인` : '형식 문제가 있습니다. 아래 항목을 확인하세요.'
+    });
+
+    gates.push({
+      key: 'rubric', label: '채점기준(요소별 배점)',
+      status: scoreBad ? 'warn' : 'pass',
+      desc: scoreBad ? `${scoreBad}곳 — 상/중/하 등급을 지우고 채점 요소마다 (+N점)·소계를 맞추세요.`
+        : '채점기준이 요소별 배점(+N점·소계)으로 되어 있고, 요소 합이 소문항 배점과 같습니다.'
     });
 
     /* 4. 필수 단서 조항 */
@@ -886,11 +978,13 @@ ${figSpecLines(false)}
         : `①~⑤ ${dist.map((n, i) => `${i + 1}번 ${n}`).join(' · ')}${skewed ? ' — 한 번호에 쏠렸습니다.' : ''}`
     });
 
-    /* 6. 2022 개정 용어 */
+    /* 6. 2022 개정·지도서 용어 */
     const TERM_RULES = [
       { re: /합력/g, good: '알짜힘', why: '2022 개정 교육과정부터 ‘알짜힘’으로 씁니다.' },
       { re: /힘의\s*세기/g, good: '힘의 크기', why: '힘은 ‘크기’로 나타냅니다.' },
       { re: /마찰력의\s*세기/g, good: '마찰력의 크기', why: '힘은 ‘크기’로 나타냅니다.' },
+      { re: /화살촉/g, good: '화살표', why: '지도서는 화살표의 방향·길이·시작점으로 씁니다(화살촉은 쓰지 않음).' },
+      { re: /화살\s*머리/g, good: '화살표', why: '지도서는 화살표로 씁니다.' },
       { re: /무게가\s*(무겁|가볍)/g, good: '무게가 크다/작다', why: '무게는 ‘크다·작다’로 표현합니다.' },
       { re: /질량이\s*(무겁|가볍)/g, good: '질량이 크다/작다', why: '질량은 ‘크다·작다’로 표현합니다.' }
     ];
@@ -959,7 +1053,8 @@ ${figSpecLines(false)}
       outside: '그림 일부가 viewBox 밖으로 나가 잘립니다. viewBox를 넓히거나 안쪽으로 옮기세요.',
       empty: '그림에 도형·글자가 하나도 없습니다(빈 그림). diagram을 다시 채우세요.',
       textLine: '그림의 글자 위로 선·화살표가 지나갑니다. 화살표는 물체 바깥 경계에서 시작·끝나게 하고 라벨은 도형 밖으로 빼세요.',
-      boxOnly: '그림이 사각형과 글자뿐입니다 — 실험 기구를 네모 하나로 대신한 그림입니다. 클립아트(삼각플라스크·주사기·수조)로 바꾸거나 기구 모양을 그리세요.'
+      boxOnly: '그림이 사각형과 글자뿐입니다 — 실험 기구를 네모 하나로 대신한 그림입니다. 클립아트(삼각플라스크·주사기·수조)로 바꾸거나 기구 모양을 그리세요.',
+      tinyFont: '그림 글자가 작아 최소 가독 크기(viewBox에 맞춰 키움 — 인쇄 약 9pt)로 자동 보정했습니다 — 그림 SVG의 font-size를 17~20으로 고쳐 두세요.'
     };
     items.forEach(it => {
       const stem = String(it.stem || '');
@@ -1107,6 +1202,39 @@ ${figSpecLines(false)}
 
   const DROP_TAGS = ['script', 'foreignobject', 'iframe', 'image', 'animate', 'set', 'audio', 'video'];
 
+  /* 그림 속 글자가 너무 작으면(인쇄하면 안 읽히는 크기) 최소 가독 크기로 올린다.
+     "그림 글자가 작다"는 지적을 어떤 SVG가 들어와도 막는 안전장치 — viewBox 380 기준 13,
+     viewBox가 크면 실물 크기가 같아지게 비례해서 올린다. */
+  function applyFontFloor(svgEl) {
+    const vb = (svgEl.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    const okVb = vb.length === 4 && vb.every(v => Number.isFinite(v));
+    const vbW = okVb && vb[2] ? Math.abs(vb[2]) : 380;
+    const minFs = (window.SEM && SEM.figMinFont) ? SEM.figMinFont(vbW) : 16;
+    const rootFs = parseFloat(svgEl.getAttribute('font-size') || '') || 0;
+    const emOf = (window.SEM && SEM.emOf) ? SEM.emOf : (t => String(t || '').length * 0.6);
+    const x0 = okVb ? vb[0] : 0, y0 = okVb ? vb[1] : 0;
+    const x1 = okVb ? vb[0] + vb[2] : vbW, y1 = okVb ? vb[1] + vb[3] : 200;
+    let changed = 0;
+    if (rootFs && rootFs < minFs) { svgEl.setAttribute('font-size', String(minFs)); changed++; }
+    Array.from(svgEl.querySelectorAll('text')).forEach(t => {
+      let fs = parseFloat(t.getAttribute('font-size') || '');
+      if (!Number.isFinite(fs)) fs = rootFs || 11;
+      if (fs >= minFs) return;
+      /* 키운 글자가 그림 밖으로 나가면 되돌린다(잘리거나 겹치는 것보다 작은 편이 낫다) */
+      const txt = t.textContent || '';
+      const wEm = emOf(txt) * minFs;
+      const tx = parseFloat(t.getAttribute('x') || '0');
+      const anchor = t.getAttribute('text-anchor') || 'start';
+      const left = anchor === 'middle' ? tx - wEm / 2 : anchor === 'end' ? tx - wEm : tx;
+      const right = left + wEm;
+      const ty = parseFloat(t.getAttribute('y') || '0');
+      if (left < x0 - 1 || right > x1 + 1 || ty > y1 + 1 || ty < y0 - minFs) return;
+      t.setAttribute('font-size', String(minFs));
+      changed++;
+    });
+    return { changed, minFs };
+  }
+
   function svgInfo(raw, opts) {
     opts = opts || {};
     try {
@@ -1142,6 +1270,7 @@ ${figSpecLines(false)}
         });
       };
       copyChildren(root, out);
+      const fontBump = applyFontFloor(out);
       applyTextHalo(out);
 
       const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -1163,7 +1292,7 @@ ${figSpecLines(false)}
       if (/currentcolor/i.test(src)) issues.push('currentColor');
       if (/var\(\s*--/i.test(src)) issues.push('cssvar');
       if (opts.measure) issues.push(...svgMeasure(out));
-      return { ok: true, svg: new XMLSerializer().serializeToString(out), reason: '', issues };
+      return { ok: true, svg: new XMLSerializer().serializeToString(out), reason: '', issues, fontBump: fontBump.changed };
     } catch (e) {
       return { ok: false, svg: '', reason: 'SVG 처리 중 오류: ' + (e && e.message ? e.message : e), issues: [] };
     }
@@ -1365,8 +1494,27 @@ ${figSpecLines(false)}
       if (it.table && it.table.header) {
         const t = document.createElement('table');
         t.className = 'q-table';
-        t.innerHTML = `<tr>${it.table.header.map(h => `<td>${esc(h)}</td>`).join('')}</tr>` +
-          (it.table.rows || []).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+        /* 첫 열(항목 열)이 '기체의 부피(mL)'처럼 단위 괄호에서 찢어지지 않게 열 폭을 잡는다 — HWPX와 같은 계산 */
+        const totalW = Math.max(4000, (window.SEM ? SEM.colW() : 20693) - 1400);
+        const ws = (window.SEM && SEM.tableWidths) ? SEM.tableWidths(it.table, totalW, 800)
+          : Array(it.table.header.length).fill(Math.floor(totalW / it.table.header.length));
+        const sum = ws.reduce((a, b) => a + b, 0) || totalW;
+        const cg = document.createElement('colgroup');
+        ws.forEach(w => {
+          const col = document.createElement('col');
+          col.style.width = (w / sum * 100).toFixed(2) + '%';
+          cg.appendChild(col);
+        });
+        t.appendChild(cg);
+        const cellTxt = (c) => esc(keepUnit((window.SEM && SEM.unitGroup) ? SEM.unitGroup(c) : c));
+        const hr = document.createElement('tr');
+        it.table.header.forEach(h => { const td = document.createElement('td'); td.innerHTML = cellTxt(h); hr.appendChild(td); });
+        t.appendChild(hr);
+        (it.table.rows || []).forEach(r => {
+          const tr = document.createElement('tr');
+          r.forEach(c => { const td = document.createElement('td'); td.innerHTML = cellTxt(c); tr.appendChild(td); });
+          t.appendChild(tr);
+        });
         const tb = document.createElement('div');
         tb.className = 'q-item q-tableblock';
         tb.dataset.no = it.no;
@@ -1455,7 +1603,7 @@ ${figSpecLines(false)}
       } else {
         (it.parts || []).forEach(p => {
           h += `<div><b>${esc(p.label)} 정답</b> ${esc(p.answer || '')}</div>`;
-          if (p.rubric) h += `<div style="color:#333"><b>채점기준</b> ${esc(p.rubric)}</div>`;
+          if (p.rubric) h += `<div style="color:#333"><b>채점기준</b> ${esc(p.rubric).replace(/\n/g, '<br>')}</div>`;
         });
       }
       if (it.wrongNote) h += `<div style="color:#8c2a20"><b>오답풀이</b> ${esc(it.wrongNote)}</div>`;
@@ -1499,7 +1647,9 @@ ${figSpecLines(false)}
     const padT = parseFloat(cs.paddingTop), padB = parseFloat(cs.paddingBottom);
     const colW = innerL.getBoundingClientRect().width;
     const headerH = head.getBoundingClientRect().height;
-    const contentH = paperH - padT - padB;
+    /* 본문 높이는 HWPX와 같은 숫자(shared.js SEM.bodyH) — 머리말·꼬리말 띠를 뺜 높이 */
+    const bodyMm = (window.SEM && SEM.mmOf) ? SEM.mmOf(SEM.bodyH()) : 232;
+    const contentH = bodyMm * (paperW / 210);
 
     // 1쪽 왼쪽 단 맨 위에 들어가는 문항배점 상자 + 답안 안내(높이 미리 재기)
     const pointsBox = buildPointsBox(state.exam);
@@ -1967,8 +2117,8 @@ ${figSpecLines(false)}
     root.style.setProperty('--tpl-body-size', `${i.fontPt || 10}pt`);
     root.style.setProperty('--tpl-line-height', String(Math.max(1, (i.lineSpacing || 150) / 100)).slice(0, 5));
     root.style.setProperty('--tpl-title-size', `${i.titlePt || Math.max(i.fontPt || 10, 14)}pt`);
-    root.style.setProperty('--tpl-pad-t', mm(m.t || 4535));
-    root.style.setProperty('--tpl-pad-b', mm(m.b || 4535));
+    root.style.setProperty('--tpl-pad-t', mm((m.t || 4535) + (m.header || 4252)));
+    root.style.setProperty('--tpl-pad-b', mm((m.b || 4535) + (m.footer || 4252)));
     root.style.setProperty('--tpl-pad-l', mm(m.l || 4535));
     root.style.setProperty('--tpl-pad-r', mm(m.r || 4535));
   }
@@ -2314,7 +2464,17 @@ ${figSpecLines(false)}
     applyFit();
   }
 
-  const fmtCell = (v) => (String(v == null ? '' : v).trim() ? esc(v) : '<span class="cell-empty">—</span>');
+  /* 표 칸 — 줄바꿈은 <br>로(채점기준의 요소별 줄) */
+  const fmtCell = (v) => {
+    const t = String(v == null ? '' : v).trim();
+    if (!t) return '<span class="cell-empty">—</span>';
+    return esc(t).replace(/\n/g, '<br>');
+  };
+  const fmtRubricCell = (v) => {
+    const t = String(v == null ? '' : v).trim();
+    if (!t) return '<span class="cell-empty">—</span>';
+    return esc(t).replace(/\n/g, '<br>');
+  };
 
   function rubricBlocks(exam) {
     const blocks = [];
@@ -2325,7 +2485,7 @@ ${figSpecLines(false)}
     note.textContent = '※ 소문항 배점의 합이 문항 배점과 같도록 하였고, 인정 정답과 감점·오답 기준을 함께 적었습니다.';
     blocks.push({ el: note });
     if (essays.length) {
-      const HEAD = '<colgroup><col style="width:8%"><col style="width:9%"><col style="width:19%"><col style="width:6%"><col style="width:23%"><col style="width:15%"><col style="width:20%"></colgroup>\n        <tr><th>문항</th><th>소문항</th><th>정답</th><th>배점</th><th>채점기준 (상/중/하)</th><th>인정 정답</th><th>감점·오답 기준</th></tr>';
+      const HEAD = '<colgroup><col style="width:7%"><col style="width:8%"><col style="width:15%"><col style="width:5%"><col style="width:34%"><col style="width:13%"><col style="width:18%"></colgroup>\n        <tr><th>문항</th><th>소문항</th><th>정답</th><th>배점</th><th>채점기준 (요소별 배점)</th><th>인정 정답</th><th>감점·오답 기준</th></tr>';
       essays.forEach(it => {
         const t = document.createElement('table');
         t.className = 'rub-table';
@@ -2339,7 +2499,7 @@ ${figSpecLines(false)}
               <td>${esc(p.label || '')}</td>
               <td>${fmtCell(p.answer)}</td>
               <td>${esc(p.points != null && p.points !== '' ? fmtPts(p.points) : '')}</td>
-              <td>${fmtCell(p.rubric)}</td>
+              <td>${fmtRubricCell(p.rubric)}</td>
               <td>${fmtCell((p.acceptedAnswers || []).join(' / '))}</td>
               <td>${fmtCell(p.deductionRules)}</td></tr>`;
           });

@@ -4,6 +4,100 @@
   'use strict';
   const SEM = {};
 
+  /* ---------------- 쪽·단 기하 (HWPUNIT = 1/7200 inch) ----------------
+     미리보기(HTML)와 HWPX가 **같은 숫자**를 쓰도록 여기 한 곳에 둔다. */
+  SEM.PAGE = { W: 59528, H: 84188, ML: 8504, MR: 8504, MT: 5668, MB: 4252, MH: 4252, MF: 4252, GAP: 1134 };
+  SEM.U_PER_MM = 7200 / 25.4;                      // 283.46 HWPUNIT / mm
+  SEM.mmOf = function (u) { return Number(u || 0) / SEM.U_PER_MM; };
+  SEM.uOf = function (mm) { return Number(mm || 0) * SEM.U_PER_MM; };
+  SEM.contentW = function () { const p = SEM.PAGE; return p.W - p.ML - p.MR; };
+  SEM.colW = function () { return Math.floor((SEM.contentW() - SEM.PAGE.GAP) / 2); };
+  /* 본문이 실제로 들어가는 높이 — 머리말·꼬리말 띠까지 빼고 보수적으로 */
+  SEM.bodyH = function () {
+    const p = SEM.PAGE;
+    return p.H - (p.MT + p.MH) - (p.MB + p.MF);
+  };
+  SEM.bodyHMm = function () { return SEM.mmOf(SEM.bodyH()); };
+
+  /* 글자 폭을 em 단위로 어림한다(한글 1자 = 1em) — 내어쓰기 폭·표 열 폭 계산에 쓴다 */
+  const NBSP = '\u00a0';
+  SEM.charEm = function (ch) {
+    if (/[\u1100-\u11FF\u2E80-\u9FFF\u3000-\u303F\u3130-\u318F\uAC00-\uD7A3\uFF00-\uFFEF]/.test(ch)) return 1;
+    if (ch === ' ' || ch === NBSP) return 0.33;
+    if (/[0-9]/.test(ch)) return 0.5;
+    if (/[A-Z]/.test(ch)) return 0.62;
+    if (/[a-z]/.test(ch)) return 0.5;
+    if (ch === '.' || ch === ',') return 0.25;
+    if (ch === '-' || ch === '\u2013') return 0.5;
+    if (ch === '(' || ch === ')') return 0.33;
+    return 0.5;
+  };
+  SEM.emOf = function (s) {
+    let w = 0;
+    for (const ch of String(s == null ? '' : s)) w += SEM.charEm(ch);
+    return w;
+  };
+  /* 가지문제 번호('1-1. ') 폭 → 내어쓰기 폭(em) */
+  SEM.labelEm = function (label) {
+    let lab = String(label == null ? '' : label).trim() || '1-1.';
+    if (!/[.．]$/.test(lab)) lab += '.';
+    return SEM.emOf(lab + ' ');
+  };
+
+  /* 표 열 폭 — 첫 열(항목 열)이 '기체의 부피(mL)'처럼 단위 괄호에서 찢어지지 않게
+     첫 열에 가장 긴 낱말(단위 덩어리) 폭 + 여백을 준다. 나머지 열은 균등. */
+  SEM.unitGroup = function (s) {
+    /* '기체의 부피(mL)' → '기체의 부피 (mL)' : 줄이 바뀔 때 괄호 단위째로 내려가게 */
+    return String(s == null ? '' : s).replace(/([^\s(])\s*\(([^()]{1,10})\)/g, '$1 ($2)');
+  };
+  SEM.tableWidths = function (table, totalW, fontH) {
+    const heads = (table && table.header) || [];
+    const n = Math.max(1, heads.length);
+    const W = Math.max(1000, Math.round(totalW));
+    if (n === 1) return [W];
+    const fh = fontH || 1000;
+    const padEm = 0.7;                       // 칸 좌우 여백
+    const cells = [heads[0]].concat(((table && table.rows) || []).map(r => (r && r[0]) || ''));
+    const words = (s) => SEM.unitGroup(s).split(/\s+/).filter(Boolean);
+    let needEm = 0;
+    cells.forEach(t => {
+      const ws = words(t);
+      if (!ws.length) return;
+      const full = SEM.emOf(SEM.unitGroup(t));
+      const widest = Math.max.apply(null, ws.map(w => SEM.emOf(w)));
+      // 두 줄로 접었을 때의 가장 좁은 폭
+      let two = full;
+      for (let k = 1; k < ws.length; k++) {
+        const a = SEM.emOf(ws.slice(0, k).join(' '));
+        const b = SEM.emOf(ws.slice(k).join(' '));
+        two = Math.min(two, Math.max(a, b));
+      }
+      needEm = Math.max(needEm, n <= 3 ? full : Math.min(full, Math.max(widest, two)));
+    });
+    const eq = (W - padEm * fh * n) / n;
+    const eqEm = eq / fh;
+    let fullEm = 0;
+    cells.forEach(t => { fullEm = Math.max(fullEm, SEM.emOf(SEM.unitGroup(t))); });
+    /* 항목 열은 글자를 한 줄에 넣을 수 있으면 그만큼 주고, 너무 길면 두 줄로 접는다 */
+    const target = Math.max(needEm, Math.min(fullEm, eqEm * 1.55));
+    let w0 = Math.round((target + padEm) * fh);
+    w0 = Math.max(w0, Math.round(eq * 0.95));
+    w0 = Math.min(w0, Math.round(W * 0.44), Math.round(W - (n - 1) * fh * 1.6));
+    const rest = Math.max(n - 1, 1);
+    const each = Math.floor((W - w0) / rest);
+    const out = [w0];
+    for (let i = 1; i < n; i++) out.push(i === n - 1 ? W - w0 - each * (n - 2) : each);
+    return out;
+  };
+
+  /* 그림 글자 최소 크기 — viewBox 380 기준 13, viewBox가 크면 같은 실물 크기가 되도록 비례해서 */
+  /* 그림은 한 단 폭(약 73mm)으로 줄여 들어간다 → viewBox가 256보다 넓으면 실제 인쇄 크기가
+     그만큼 작아진다. 그래서 최소 글자 크기를 viewBox에 비례해 올린다(인쇄 ≈ 9pt). */
+  SEM.figMinFont = function (vbW) {
+    const w = Number(vbW) || 380;
+    return Math.max(13, Math.min(30, Math.round(13 * Math.max(1, w / 256))));
+  };
+
   SEM.clamp = function (v, min, max) {
     const n = Number(v);
     if (!Number.isFinite(n)) return min;
@@ -119,6 +213,68 @@
       return marks[(Number(item.answer) || 1) - 1] || '';
     }
     return '별도파일 첨부'; // 서답형 정답은 정답·채점기준표 파일로 따로 제출
+  };
+
+  /* ---------------- 용어 바로잡기 (지도서 표기) ----------------
+     화살촉·힘의 세기처럼 중학교 지도서에 쓰지 않는 말을 지도서 표현으로 바꿈. */
+  SEM.TERM_FIXES = [
+    { re: /화살촉[의을를이가]*\s*방향/g, to: '화살표의 방향', why: '지도서는 화살표의 방향(작용점·힘의 크기·힘의 방향)으로 씁니다.' },
+    { re: /화살\s*촉/g, to: '화살표', why: '지도서는 화살표로 씁니다.' },
+    { re: /화살촉/g, to: '화살표', why: '지도서는 화살표로 씁니다.' },
+    { re: /힘의\s*세기/g, to: '힘의 크기', why: '힘은 크기로 나타냅니다.' },
+    { re: /마찰력의\s*세기/g, to: '마찰력의 크기', why: '힘은 크기로 나타냅니다.' },
+    { re: /합력/g, to: '알짜힘', why: '2022 개정 교육과정부터 알짜힘으로 씁니다.' }
+  ];
+  SEM.fixTerms = function (text) {
+    let s = String(text == null ? '' : text);
+    SEM.TERM_FIXES.forEach(f => { s = s.replace(f.re, f.to); });
+    return s;
+  };
+  SEM.termHits = function (text) {
+    const t = String(text == null ? '' : text);
+    const out = [];
+    SEM.TERM_FIXES.forEach(f => {
+      const m = t.match(f.re);
+      if (m) out.push({ word: m[0], to: f.to, why: f.why });
+    });
+    return out;
+  };
+
+  /* ---------------- 문항 순서: 단원·성취기준 순서 ---------------- */
+  SEM.stdOrder = function (code) {
+    const list = window.STANDARDS_FLAT || [];
+    const c = String(code || '').trim();
+    const i = list.findIndex(s => s.code === c);
+    return i < 0 ? 9999 : i;
+  };
+  /* 단원·성취기준 순서로 정렬한다.
+     · 유형(서답형·객관식)은 섞지 않는다 — 출제 설계(묶음)가 유형별 배점을 정해 두었기 때문.
+       같은 유형 안에서만 단원 순서로 줄을 세우고, 같은 성취기준 안에서는 들어온 순서를 지킨다. */
+  SEM.sortExamItems = function (exam) {
+    if (!exam || !Array.isArray(exam.items)) return exam;
+    const before = exam.items.map(it => it.no).join(',');
+    const typeRank = new Map();
+    exam.items.forEach(it => { if (!typeRank.has(it.type)) typeRank.set(it.type, typeRank.size); });
+    const indexed = exam.items.map((it, i) => ({
+      it, i,
+      t: typeRank.has(it.type) ? typeRank.get(it.type) : 9,
+      key: SEM.stdOrder(it.standard)
+    }));
+    indexed.sort((a, b) => (a.t - b.t) || (a.key - b.key) || (a.i - b.i));
+    const items = indexed.map(x => x.it);
+    items.forEach((it, i) => {
+      const no = i + 1;
+      const prev = String(it.no);
+      it.no = no;
+      (it.parts || []).forEach((p, pi) => {
+        const lab = String(p.label == null ? '' : p.label);
+        if (!lab || /^\d+\s*-\s*\d+$/.test(lab)) p.label = `${no}-${pi + 1}`;
+        else if (lab.indexOf(prev + '-') === 0) p.label = `${no}-${lab.slice(prev.length + 1)}`;
+      });
+    });
+    exam.items = items;
+    exam.sortedFrom = before;
+    return exam;
   };
 
   window.SEM = SEM;
